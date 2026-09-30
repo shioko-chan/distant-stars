@@ -4,6 +4,8 @@
 
 ## 运行与验证
 
+`main` 的模型、纹理、音频与地形资源在本地保存，不纳入 Git。首次检出代码后需先按 [资源管理说明](docs/assets.md) 恢复资源目录，再运行以下命令。
+
 ```bash
 npm install
 npm run dev
