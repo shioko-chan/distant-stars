@@ -45,3 +45,11 @@ unreal/Build/*/FileOpenOrder/
 
 /src/content/earth/
 /exports/music/*.json
+
+# Python bytecode caches
+__pycache__/
+*.py[cod]
+
+# Vendor-supplied original metadata stays local with source assets
+/asset-sources/city/kitbash3d/minerva/original/
+/asset-sources/city/kitbash3d/minerva/archives/

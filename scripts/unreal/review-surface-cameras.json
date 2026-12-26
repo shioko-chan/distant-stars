@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "coordinateSystem": "right-handed-y-up-metres",
+  "width": 1920,
+  "height": 1080,
+  "verticalFov": true,
+  "seconds": 0,
+  "screenPercentage": 67,
+  "warmupFrames": 300,
+  "captureFrames": 900,
+  "sampleStart": 300,
+  "sampleFrames": 600,
+  "cameras": [
+    {
+      "name": "Surface_Cap",
+      "position": [
+        0,
+        1000,
+        350
+      ],
+      "target": [
+        0,
+        1000,
+        -3.5
+      ],
+      "fov": 55
+    },
+    {
+      "name": "Surface_Hull",
+      "position": [
+        12000,
+        18000,
+        -14000
+      ],
+      "target": [
+        6500,
+        21000,
+        -4.3
+      ],
+      "fov": 50
+    },
+    {
+      "name": "Surface_Park",
+      "position": [
+        -457.0114410852239,
+        -229.1443141995751,
+        2500
+      ],
+      "target": [
+        -455.0704711334851,
+        -232.203775760825,
+        2496
+      ],
+      "fov": 55
+    },
+    {
+      "name": "Surface_Lake",
+      "position": [
+        -200,
+        -170,
+        2100
+      ],
+      "target": [
+        160,
+        -238,
+        2750
+      ],
+      "fov": 55
+    },
+    {
+      "name": "Surface_Farm",
+      "position": [
+        1521.0619360310739,
+        -159.88346217600156,
+        19010
+      ],
+      "target": [
+        1521.401369647673,
+        -163.2664763379471,
+        19005
+      ],
+      "fov": 55
+    },
+    {
+      "name": "Surface_VerticalFarm",
+      "position": [
+        498.61419677734375,
+        -162.13734436035156,
+        18652.03125
+      ],
+      "target": [
+        348.61419677734375,
+        -192.13734436035156,
+        18832.03125
+      ],
+      "fov": 55
+    },
+    {
+      "name": "Surface_Doorway",
+      "position": [
+        0,
+        1.6,
+        0.6
+      ],
+      "target": [
+        0,
+        1.6,
+        -8
+      ],
+      "fov": 65
+    }
+  ]
+}

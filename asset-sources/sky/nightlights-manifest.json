@@ -1,0 +1,10 @@
+{
+  "source": "https://svs.gsfc.nasa.gov/30028/",
+  "url": "https://svs.gsfc.nasa.gov/vis/a030000/a030000/a030028/earthatnight2012.png",
+  "filename": "earthatnight2012.png",
+  "sha256": "67ead110ed96ac772b9970bd55b523933d317fc783067a7d307ed45798c1cef3",
+  "bytes": 49779654,
+  "credit": "NASA Earth Observatory / NOAA NGDC / Suomi NPP VIIRS",
+  "usage": "https://svs.gsfc.nasa.gov/help/",
+  "note": "NASA SVS public-domain scientific imagery; not a NASA endorsement. Composite night image includes MODIS background, isolated in the native shader."
+}

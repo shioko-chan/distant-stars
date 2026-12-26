@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "provider": "Poly Haven",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "assets": [
+    {
+      "id": "concrete_tile_facade",
+      "source": "https://polyhaven.com/a/concrete_tile_facade",
+      "kind": "textures",
+      "resolution": "4k",
+      "format": "png",
+      "files": [
+        {
+          "path": "concrete_tile_facade_diff_4k.png",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/4k/concrete_tile_facade/concrete_tile_facade_diff_4k.png",
+          "bytes": 86074075,
+          "sha256": "01d2d0a4a9ff6be949bedc7cbaf996e4afaf6adb75f36eef3a74bc65f5319e44",
+          "publisher_md5": "2167e5e35e6072c9470c8b9a60fae11f"
+        },
+        {
+          "path": "concrete_tile_facade_nor_gl_4k.png",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/4k/concrete_tile_facade/concrete_tile_facade_nor_gl_4k.png",
+          "bytes": 82334283,
+          "sha256": "b4e01732469d7c57aad0ade78b6b48febe205e97d018d1db9942e8385d15db88",
+          "publisher_md5": "ef678b29d3b2ae67c732ca59f3d1db13"
+        },
+        {
+          "path": "concrete_tile_facade_rough_4k.png",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/4k/concrete_tile_facade/concrete_tile_facade_rough_4k.png",
+          "bytes": 27557498,
+          "sha256": "dbf9b4890eb8bf0ca326c4fface870cb4a51dd771b18ae48d4698b132d3a9bad",
+          "publisher_md5": "c0f0ce60a1a2ba25c7dc8bc794c43349"
+        },
+        {
+          "path": "concrete_tile_facade_ao_4k.png",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/4k/concrete_tile_facade/concrete_tile_facade_ao_4k.png",
+          "bytes": 24326280,
+          "sha256": "0e2afc83a2e3b3b4dd2f67f330e601fd8a356fd116b6bae39f4eaa0c5aadb804",
+          "publisher_md5": "480825944412a704619a2ae1d7e62b03"
+        },
+        {
+          "path": "concrete_tile_facade_disp_4k.png",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/4k/concrete_tile_facade/concrete_tile_facade_disp_4k.png",
+          "bytes": 18819477,
+          "sha256": "bf18063a83c40800ad15c9e2db03f4b8059b0953ff3d4ba09f89640bcc61a456",
+          "publisher_md5": "2ef38b8eb03fcbb42af1c852ffdef6b2"
+        }
+      ]
+    }
+  ]
+}

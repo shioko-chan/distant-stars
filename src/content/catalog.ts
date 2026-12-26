@@ -1,16 +1,49 @@
-import type { Policy, ResearchFocus, Resource, ShipKind, Zone } from '../simulation/types';
-export const CONTENT_VERSION = '0.7.0';
+import type { Policy, ResearchFocus, Resource, ShipKind, Stock, Zone } from '../simulation/types';
+export const CONTENT_VERSION = '0.8.2';
 export const START_TIME = 2180;
 export const BALANCE = {
     systems: 100, initialObserved: 20, maxShips: 100, reportYears: 5,
-    failurePopulation: 1000, colonyPassengers: 24000, researchYears: 36,
+    homePopulation: 12_400_000_000, failurePopulation: 1000, colonyPassengers: 24000, researchYears: 36,
     maxTech: 6, seed: 731942, stockPerPerson: .004, tax: .22, reportHistory: 80,
     annualGrowth: .008, annualStarvationLoss: .045, politicalInertia: .012,
     migrationRate: .006, debtInterest: .025, constructionRate: 2,
-    routeReviewYears: 10, disasterReviewYears: 50,
+    charterReviewYears: 10, disasterReviewYears: 50,
     starDistanceBase: 1.8, starDistanceStep: .22, starDistanceJitter: .7,
     logisticsFloor: .8, shortageEfficiency: .85,
 };
+export const SUPPLY_MONTHS = { shortage: 3, recovery: 6, selfSufficient: 12, dispatch: 24 };
+export const DISASTER = {
+    ecologyScale: 150, defenseProtection: .3, baseDamage: 10, riskDamage: 30,
+    goodsLossShare: .1, ecologyLoss: 2,
+};
+export const LOCAL_RULES = {
+    charterPopulation: 2 * BALANCE.colonyPassengers, propulsion: 1, regionalIndustry: 30,
+    matureIndustry: 55, maturePort: 100, landingYears: 5, evacuationEnergy: 50,
+    hubGoods: 20, orbitalIndustry: 20, orbitalComponents: 50, orbitalProgressPerYear: 2,
+    constructionStability: 20, deferStability: 25, mobilizationStability: 35, governanceRelief: 2,
+};
+export const FISCAL = {
+    homeBalance: 82_000, outpostBalance: 9_000,
+    populationUnit: 250, homeAnnualBase: 2_128, creditYears: 35,
+    minTax: .05, maxTax: .5, taxElasticity: .75, autonomyShare: .8,
+};
+const homePopulationLog = Math.log1p(BALANCE.homePopulation / FISCAL.populationUnit);
+export function annualTaxBase(population: number) {
+    return FISCAL.homeAnnualBase * (Math.log1p(population / FISCAL.populationUnit) / homePopulationLog);
+}
+export function annualStockUnits(population: number) {
+    return Math.max(1, population * BALANCE.stockPerPerson);
+}
+export function reserveMonths(stock: Stock, population: number) {
+    const months = Math.min(stock.food, stock.energy) / annualStockUnits(population) * 12;
+    // A stock set to six months can round-trip through batches as 5.999999999999999.
+    const whole = Math.round(months);
+    return Math.abs(months - whole) <= Number.EPSILON * Math.max(1, months) ? whole : months;
+}
+export function startingStock(population: number): Stock {
+    const u = annualStockUnits(population);
+    return { food: 4 * u, energy: 4 * u, materials: 5 * u, goods: 3 * u, components: u };
+}
 export const RESOURCES: Record<Resource, string> = { energy: '能源', food: '食物', materials: '基础原料', goods: '工业品', components: '高级部件' };
 export const POLICIES: Record<Policy, {
     name: string;
@@ -53,17 +86,28 @@ export const SHIPS: Record<ShipKind, {
     increment: number;
     maximum: number;
     reliability: number;
+    passengers: number;
+    cargo: Stock;
 }> = {
-    probe: { name: '无人探测器', cost: 3800, goods: 10, components: 5, buildYears: 1, speed: .01, increment: .04, maximum: .25, reliability: .995 },
-    colony: { name: '星际拓荒船', cost: 18000, goods: 80, components: 30, buildYears: 4, speed: .008, increment: .038, maximum: .22, reliability: .98 },
-    freighter: { name: '货船', cost: 5000, goods: 20, components: 8, buildYears: 2, speed: .008, increment: .032, maximum: .2, reliability: .995 },
-    passenger: { name: '客运船', cost: 7000, goods: 25, components: 12, buildYears: 2, speed: .008, increment: .035, maximum: .22, reliability: .99 }
+    probe: { name: '无人探测器', cost: 3800, goods: 10, components: 5, buildYears: 1, speed: .01, increment: .04, maximum: .25, reliability: .995,
+        passengers: 0, cargo: stockZero() },
+    colony: { name: '星际拓荒船', cost: 18000, goods: 80, components: 30, buildYears: 4, speed: .008, increment: .038, maximum: .22, reliability: .98,
+        passengers: BALANCE.colonyPassengers, cargo: startingStock(BALANCE.colonyPassengers) },
+    freighter: { name: '货船', cost: 5000, goods: 20, components: 8, buildYears: 2, speed: .008, increment: .032, maximum: .2, reliability: .995,
+        passengers: 0, cargo: reliefCargo() },
+    passenger: { name: '客运船', cost: 7000, goods: 25, components: 12, buildYears: 2, speed: .008, increment: .035, maximum: .22, reliability: .99,
+        passengers: BALANCE.colonyPassengers / 4, cargo: stockZero() }
 };
+function reliefCargo(): Stock {
+    const u = annualStockUnits(BALANCE.colonyPassengers);
+    return { food: 6 * u, energy: 6 * u, materials: 2 * u, goods: 2 * u, components: .5 * u };
+}
 export const SPEEDS = [{ value: 0, label: '暂停' }, { value: 1 / 365.25, label: '日' }, { value: 1 / 12, label: '月' }, { value: 1, label: '年' }, { value: 5, label: '5 年' }, { value: 20, label: '20 年' }];
 export const techZero = () => ({ propulsion: 0, industry: 0, ecology: 0, sensors: 0, governance: 0 });
-export const stockZero = () => ({ energy: 0, food: 0, materials: 0, goods: 0, components: 0 });
+export function stockZero(): Stock { return { energy: 0, food: 0, materials: 0, goods: 0, components: 0 }; }
 export function validateContent() {
     for (const ship of Object.values(SHIPS)) {
+        if (!Number.isInteger(ship.passengers) || ship.passengers < 0 || !Object.values(ship.cargo).every(v => Number.isFinite(v) && v >= 0)) throw new Error('舰船载荷无效');
         if (!Object.values(ship).filter(x=>typeof x==='number').every(Number.isFinite) || ship.speed <= 0 || ship.maximum >= 1 || ship.maximum < ship.speed || ship.cost <= 0 || ship.buildYears <= 0 || ship.reliability <= 0 || ship.reliability > 1) throw new Error('舰船配置无效');
     }
     for (const policy of Object.values(POLICIES)) {

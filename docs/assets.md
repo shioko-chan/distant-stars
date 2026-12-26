@@ -20,20 +20,21 @@ Git 保留代码、工程配置、资源处理脚本、资源来源记录、许�
 
 首次检出后，从现有完整工作目录或单独保存的资源副本恢复上述路径，保持目录结构，并使用与代码版本配套的资源。当前没有配置外部资源仓库或自动下载服务；仅克隆代码无法得到完整可运行项目。
 
-正常构建需要 `public/` 下的运行时素材、`src/content/earth/grid.json`，以及 `unreal/Content/Maps/`、`Materials/`、`Cat/`、`SceneData/`、`Textures/`。`Content/Web/` 由 `npm run build` 生成；`asset-sources/` 和乐谱导出仅在重新制作相应素材时需要。
+正常构建需要 `public/` 下的运行时素材、`src/content/earth/grid.json`，以及 `unreal/Content/Maps/`、`Materials/`、`Cat/`、`Residence/`、`Scenes/`、`Textures/`。`Content/Web/` 由 `npm run build` 生成；`asset-sources/` 和乐谱导出仅在重新制作相应素材时需要。
+
+画面重建新增的草地/土壤原图见 [Poly Haven 清单](../asset-sources/surfaces/README.md)，地球夜光图见 [NASA 清单](../asset-sources/sky/README.md)。清单包含下载 URL、许可证和 SHA256；原图仍在 Git 外。已有原生资产升级步骤见 [Unreal README](../unreal/README.md)。离线导出工具的 Three.js 是开发依赖，不随游戏包运行。
 
 准备完成后执行：
 
 ```sh
 npm ci
-npm run unreal:verify-assets
 npm run build
 npm run unreal:build
 npm run unreal:prepare
 npm run unreal:run
 ```
 
-原生纹理、材质和关卡可用 `npm run unreal:prepare` 重新生成。它读取 `SceneData/` 与已构建的 `Content/Web/textures/solar/`；`Content/Textures/` 与其他生成资源一样不进入 Git。猫咪可从本地 `Content/SceneData/cat.glb` 导入，随后运行材质准备。其他素材的来源和重建方式见各目录的 README 与既有脚本。
+`npm run unreal:prepare` 只创建缺失资产，保留编辑器修改。首次迁移还需要旧 `SceneData/`，它读取该目录和已构建的 `Content/Web/textures/solar/`，用编辑器 commandlet 创建原生网格、材质实例、曲线和关卡；运行时及打包不再需要 `SceneData/`。已编辑的 `Maps/`、`Residence/`、`Scenes/` 等原生资产是需要单独备份的制作成果，不应当作可随时删除的缓存；它们仍不进入 Git。猫咪可从本地 `Content/SceneData/cat.glb` 导入，随后运行材质准备。其他素材的来源和重建方式见各目录的 README 与既有脚本。
 
 ## Git 范围
 

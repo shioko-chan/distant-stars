@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "coordinateSystem": "right-handed-y-up-metres",
+  "width": 1920,
+  "height": 1080,
+  "verticalFov": true,
+  "seconds": 0,
+  "screenPercentage": 67,
+  "warmupFrames": 300,
+  "captureFrames": 900,
+  "sampleStart": 300,
+  "sampleFrames": 600,
+  "cameras": [
+    { "name": "Review_Interior", "position": [0, 1.8, -4.55], "target": [0, 1, -8], "fov": 65 },
+    { "name": "Review_InteriorClose", "position": [-2, 1.05, -6.25], "target": [-2, 0.62, -7.2], "fov": 50 },
+    { "name": "Review_Window", "position": [8.2, 2.2, 7.5], "target": [800, 150, 1700], "fov": 52 },
+    { "name": "Review_HabitatDepth", "position": [0, 8, 40], "target": [0, 8000, 23000], "fov": 65 },
+    { "name": "Review_CapCity", "position": [400, 900, 6000], "target": [0, 7500, -3.5], "fov": 58 },
+    { "name": "Review_Sky", "position": [0, 1.6, -10.5], "target": [150, 30, -1000], "fov": 60 }
+  ]
+}

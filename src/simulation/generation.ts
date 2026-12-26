@@ -1,5 +1,5 @@
 import { districtPoint, terrainSample } from './terrain';
-import { BALANCE, START_TIME, techZero } from '../content/catalog';
+import { annualTaxBase, BALANCE, FISCAL, LOCAL_RULES, START_TIME, startingStock, techZero } from '../content/catalog';
 import { mulberry32 } from './rng';
 import type { PlanetBody, StarSystem, WorldState, Zone } from './types';
 const names = ['南门二', '巴纳德', '天狼', '鲁坦', '鲸鱼座 τ', '波江座 ε', '拉卡耶', '罗斯 128', '格利泽 667', '卡普坦', '轩辕增十九', '印第安座 ε', '格利泽 832', '沃尔夫 1061', '罗斯 154', '格利泽 581', '格利泽 876', '天苑四', '格利泽 1061'];
@@ -12,8 +12,8 @@ export function generateSystem(seed: number, index: number): StarSystem {
     system.bodies = generateBodies(system, seed + index * 337);
     return system;
 }
-export function createWorld(system: StarSystem, time: number, seed: number, home = false, goal: Zone = 'housing', targetPlanetId = system.bodies.find(b=>b.primary)!.id): WorldState {
-    const r = mulberry32(seed + system.name.length * 541), population = home ? 12400000000 : BALANCE.colonyPassengers;
+export function createWorld(system: StarSystem, time: number, seed: number, home = false, goal: Zone = 'housing', targetPlanetId = system.bodies.find(b=>b.primary)!.id, population = home ? BALANCE.homePopulation : BALANCE.colonyPassengers): WorldState {
+    const r = mulberry32(seed + system.name.length * 541);
     const zones: Zone[] = ['housing', 'industry', 'farm', 'science', 'reserve', 'commerce', 'farm', 'defense', 'housing', 'industry', 'farm', 'science'];
     const districts = zones.map((zone, id) => ({ id, zone: !home && id === 0 ? goal : zone, priority: 1, progress: home ? 100 : id < 4 ? 25 : 0, density: home ? 3 : id < 4 ? .3 : 0, pollution: home && zone === 'industry' ? 15 : 0, hub: home ? id % 3 === 0 : id === 0, damage: 0, ruins: 0, terrain: (['plain', 'mountain', 'forest', 'desert'] as const)[Math.floor(r() * 4)], fertility: .5 + r() * .5, minerals: .4 + r() * .6 }));
     const planetId=targetPlanetId;
@@ -28,8 +28,7 @@ export function createWorld(system: StarSystem, time: number, seed: number, home
             number,
             number
         ] }));
-    const u = population * BALANCE.stockPerPerson;
-    return { systemId: system.id, radiusKm: system.bodies.find(b=>b.id===planetId)!.radius, planetId, surface: [], name: home ? '地球共同体' : `${system.bodies.find(b=>b.id===planetId)!.name}前哨`, foundedAt: home ? START_TIME - 400 : time, population, stock: { energy: u * 4, food: u * 4, materials: u * 5, goods: u * 3, components: u }, cohorts, districts, finance: { balance: home ? 82000 : 9000, debt: 0, revenue: 0, expenses: 0, interest: 0, commitments: 0, limit: home ? 80000 : 12000, tax: BALANCE.tax, budget: 1, price: 1 }, industry: home ? 75 : 15, support: 70, stability: 80, ecology: 80, autonomy: home ? 20 : 35, policy: 'balanced', regime: 'republic', tech: techZero(), knowledge: techZero(), research: techZero(), focus: 'propulsion', spaceport: home ? 100 : 0, stage: home ? 5 : 0, independent: false, charter: false, crisis: false, contact: 'observe', alienTrust: 50, alienDevelopment: 20, causes: [], history: [] };
+    return { systemId: system.id, radiusKm: system.bodies.find(b=>b.id===planetId)!.radius, planetId, surface: [], name: home ? '地球共同体' : `${system.bodies.find(b=>b.id===planetId)!.name}前哨`, foundedAt: home ? START_TIME - 400 : time, population, stock: startingStock(population), cohorts, districts, finance: { balance: home ? FISCAL.homeBalance : FISCAL.outpostBalance, debt: 0, revenue: 0, expenses: 0, interest: 0, commitments: 0, limit: annualTaxBase(population) * FISCAL.creditYears, tax: BALANCE.tax, budget: 1, price: 1 }, industry: home ? 75 : 15, support: 70, stability: 80, ecology: 80, autonomy: home ? 20 : 35, policy: 'balanced', regime: 'republic', tech: techZero(), knowledge: techZero(), research: techZero(), focus: 'propulsion', spaceport: home ? LOCAL_RULES.maturePort : 0, stage: home ? 5 : 0, independent: false, charter: false, crisis: false, contact: 'observe', alienTrust: 50, alienDevelopment: 20, causes: [], history: [] };
 }
 
 function generateBodies(system: StarSystem, seed: number): PlanetBody[] {

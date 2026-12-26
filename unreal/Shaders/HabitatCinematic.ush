@@ -1,0 +1,211 @@
+// Authored habitat hierarchy and a finite, homogeneous atmosphere; all distances are metres.
+// These effects retain the exported city, real solar illumination and orbital coordinates.
+#ifndef DISTANT_STARS_HABITAT_CINEMATIC
+#define DISTANT_STARS_HABITAT_CINEMATIC
+#include "/Project/HabitatSurfaces.ush"
+
+float3 DS_CinematicCap(float2 UV, float3 Position, float3 Normal, float Edge, float Time,
+    float LightFraction, float3 WarmTint, float3 CoolTint, float DistrictContrast,
+    float HubIntensity, out float3 Glow)
+{
+    float r = length(UV), a = atan2(UV.y, UV.x), s = a * r;
+    // Window microstructure uses a metric Cartesian grid. The old angle*r mapping
+    // changed its pixel footprint around the disk and created a conspicuous bright wedge.
+    // The separately evaluated terraces and ribs retain the radial city architecture.
+    float2 fine = UV / float2(3.2, 4.2);
+    float2 block = UV / float2(72., 58.);
+    float detail = surfaceDetail(fine);
+    // A whole block must cover roughly 4-12 pixels before its variation is resolved.
+    // At the kilometre-scale review views, average it early instead of drawing a mosaic.
+    float blockFootprint = max(fwidth(block.x), fwidth(block.y));
+    float blockDetail = 1. - smoothstep(.08, .24, blockFootprint);
+    float room = step(.67, surfaceHash(floor(fine)));
+    float pane = step(.13, frac(fine.x)) * step(.24, frac(fine.y));
+    float blockHash = surfaceHash(floor(block) + 3.1);
+
+    // Neighbourhoods remain legible when individual windows are subpixel. Their illumination
+    // varies coherently over 0.6-1.7 km, rather than turning the entire endcap into white noise.
+    float district = surfaceNoise(UV / 1650. + float2(2.3, 7.8));
+    float quarters = surfaceNoise(UV / 620. + float2(19.7, 3.2));
+    float cluster = smoothstep(.28, .76, district * .7 + quarters * .3);
+    float activity = lerp(1., lerp(.16, 1.15, cluster), saturate(DistrictContrast));
+    float occupancy = lerp(.36, smoothstep(.28, .84, blockHash), blockDetail);
+    // Match average energy through the footprint transition. Intermediate blocks have
+    // low-contrast continuous activity; binary room lights are reserved for close views.
+    // Near windows average .33*.87*.76*.44*.15=.0144; distant blocks average .0145.
+    float grouped = .0145 * (.8 + .4 * surfaceNoise(block * .7 + float2(3.1, 9.7)));
+    float windows = lerp(lerp(.0145, grouped, blockDetail), room * pane * occupancy * .15, detail);
+    windows *= activity * LightFraction;
+
+    float sector = 6.2831853 / 24.;
+    float ribDistance = abs(frac(a / sector + .5) - .5) * sector * r;
+    float rib = 1. - smoothstep(24., 42. + fwidth(s), ribDistance);
+    float radialCell = abs(frac(r / 850. + .5) - .5) * 850.;
+    float terrace = 1. - smoothstep(13., 26. + fwidth(r), radialCell);
+    float promenadeWidth = max(5., fwidth(r) * 1.5);
+    float promenade = (1. - smoothstep(2., promenadeWidth + 2., abs(radialCell - 30.)))
+        * min(1., 5. / promenadeWidth);
+    float ledgeDistance = abs(frac(r / 68. + .5) - .5) * 68.;
+    float ledge = lerp(.018, 1. - smoothstep(.7, 1.4, ledgeDistance), surfaceDetail((float2)(r / 3.4)));
+    float rim = smoothstep(13600., 14100., r);
+    float3 concrete = float3(.035, .044, .053) * lerp(.75, 1.2, district);
+    float3 glass = float3(.012, .019, .025);
+    float3 base = lerp(concrete, glass, lerp(.65, pane, detail));
+    base = lerp(base, float3(.014, .022, .028), saturate(rib + terrace * .7));
+    float3 tint = lerp(WarmTint, CoolTint, smoothstep(.46, .72, district));
+    Glow = windows * tint * (1. - rib * .94) * (1. - terrace * .92) * (1. - ledge * .8);
+    Glow += promenade * lerp(float3(.9, .58, .28), float3(.4, .66, .78), district) * .08;
+    Glow += float3(.004, .0055, .007) * lerp(.65, 1.15, district);
+
+    // The existing axial docking area has a dark centre, segmented rim and concentric
+    // service terraces. Its old two-kilometre solid white disk overwhelmed every composition.
+    float hub = 1. - smoothstep(1060., 1280., r);
+    float hubRing = (1. - smoothstep(8., 30. + fwidth(r), abs(r - 1080.)));
+    float innerRing = 1. - smoothstep(5., 18. + fwidth(r), abs(r - 680.));
+    float segments = smoothstep(.08, .14, frac(a / sector)) * (1. - smoothstep(.84, .91, frac(a / sector)));
+    base = lerp(base, float3(.008, .013, .018), hub);
+    Glow *= 1. - hub * .96;
+    Glow += (hubRing * segments + innerRing * segments * .3) * CoolTint * HubIntensity;
+
+    float2 plates = float2(s / 64., r / 32.);
+    float plateDetail = surfaceDetail(plates);
+    float service = step(.94, surfaceHash(floor(plates) + 5.3))
+        * (1. - smoothstep(.025, .06, length((frac(plates) - float2(.5, .15)) * float2(2., 1.))));
+    float3 hull = float3(.015, .021, .027) * (.8 + .25 * surfaceNoise(UV / 180.));
+    base = lerp(base, hull, rim);
+    Glow = lerp(Glow, hull * .16 + lerp(.001, service, plateDetail) * CoolTint * .28, rim);
+    return base;
+}
+
+float3 DS_CinematicFacade(float3 Value, float3 WorldCm, float3 Normal, float Seed,
+    float DistrictContrast, float LitCoverage)
+{
+    float3 world = float3(WorldCm.y, WorldCm.z, -WorldCm.x) * .01;
+    float3 normal = float3(Normal.y, Normal.z, -Normal.x);
+    float theta = atan2(world.x, 15000. - world.y);
+    float horizontal = abs(dot(normal.xy, float2(cos(theta), sin(theta)))) > .5 ? world.z : theta * 15000.;
+    float2 p = float2(horizontal, 15240. - length(world.xy - float2(0., 15000.)));
+    float2 groups = p / float2(21.6, 25.2);
+    float detail = surfaceDetail(groups);
+    float groupHash = surfaceHash(floor(groups) + Seed * 79.3);
+    float lit = step(1. - saturate(LitCoverage), groupHash);
+    // Dark floors retain a small, filtered fraction of activity. No geometry disappears.
+    float grouped = lerp(.075, .82 + .28 * groupHash, lit);
+    float average = lerp(.075, .96, saturate(LitCoverage));
+    float blocks = lerp(average, grouped, detail);
+    float building = lerp(.35, 1.12, smoothstep(.13, .91, Seed));
+    float hierarchy = lerp(1., blocks * building, saturate(DistrictContrast));
+    // The graph supplies a 2700–4200 K black-body colour. Occupancy changes only
+    // intensity, so a second arbitrary warm/cool multiplier cannot tint windows.
+    return Value * hierarchy;
+}
+
+// Analytic intersection of the camera-to-surface segment with the closed habitat cylinder.
+// Source coordinates are Y-up, cylinder axis Z; UE coordinates are (-source.Z, source.X,
+// source.Y) in centimetres. Parameter t measures metres along the segment, so reversing the
+// endpoints gives the same length, including cameras outside either cap.
+float DS_CylinderPathMetres(float3 CameraCm, float3 SurfaceCm, float Radius,
+    float CenterY, float NearZ, float FarZ)
+{
+    float3 o = float3(CameraCm.y, CameraCm.z, -CameraCm.x) * .01;
+    float3 p = float3(SurfaceCm.y, SurfaceCm.z, -SurfaceCm.x) * .01;
+    float3 v = p - o;
+    float segmentLength = length(v);
+    if (segmentLength < .0001) return 0.;
+    float3 d = v / segmentLength;
+    float t0 = 0., t1 = segmentLength;
+    if (abs(d.z) < 1.e-12)
+    {
+        if (o.z < NearZ || o.z > FarZ) return 0.;
+    }
+    else
+    {
+        float z0 = (NearZ - o.z) / d.z, z1 = (FarZ - o.z) / d.z;
+        t0 = max(t0, min(z0, z1));
+        t1 = min(t1, max(z0, z1));
+    }
+    float2 q = o.xy - float2(0., CenterY);
+    float A = dot(d.xy, d.xy), B = dot(q, d.xy), C = dot(q, q) - Radius * Radius;
+    if (A < 1.e-20)
+    {
+        if (C > 0.) return 0.;
+    }
+    else
+    {
+        float cross = q.x * d.y - q.y * d.x;
+        float discriminant = A * Radius * Radius - cross * cross;
+        if (discriminant < 0.) return 0.;
+        float root = sqrt(max(0., discriminant));
+        t0 = max(t0, (-B - root) / A);
+        t1 = min(t1, (-B + root) / A);
+    }
+    return max(0., t1 - t0);
+}
+
+float3 DS_CinematicAtmosphere(float3 Scene, float3 CameraCm, float3 SurfaceCm,
+    float ExtinctionPerKm, float3 ScatterNits, float Density, float Radius, float CenterY,
+    float NearZ, float FarZ)
+{
+    float path = DS_CylinderPathMetres(CameraCm, SurfaceCm, Radius, CenterY, NearZ, FarZ);
+    float transmission = exp(-path * .001 * max(0., ExtinctionPerKm) * max(0., Density));
+    // Standard UE PostProcessInput0 removes pre-exposure before this custom expression;
+    // the before-DOF post-process pass restores it on output. Both terms are scene-linear.
+    return Scene * transmission + max(ScatterNits, 0.) * (1. - transmission);
+}
+
+float3 DS_DaylightAtmosphere(float3 Scene, float3 CameraCm, float3 SurfaceCm,
+    float ExtinctionPerKm, float3 ScatterNits, float Density, float Radius, float CenterY,
+    float NearZ, float FarZ, float3 SunDirection)
+{
+    float path = DS_CylinderPathMetres(CameraCm, SurfaceCm, Radius, CenterY, NearZ, FarZ);
+    float transmission = exp(-path * .001 * max(0., ExtinctionPerKm) * max(0., Density));
+    float3 ray = (SurfaceCm - CameraCm) / max(.0001, length(SurfaceCm - CameraCm));
+    // Bounded artistic forward lobe: 1x off-axis, 4x toward the guided daylight.
+    // This retains the analytic integration cost; it is not a volumetric light-shaft solver.
+    float phase = 1. + 3. * pow(saturate(dot(ray, normalize(SunDirection))), 12.);
+    return Scene * transmission + max(ScatterNits, 0.) * phase * (1. - transmission);
+}
+
+float DS_DaylightHash(int2 cell)
+{
+    // Integer corner hashing gives adjoining cells identical shared corners.
+    // The floating multiply/frac hash can diverge after shader reassociation.
+    uint h = asuint(cell.x) * 0x8da6b343u ^ asuint(cell.y) * 0xd8163841u;
+    h ^= h >> 16; h *= 0x7feb352du; h ^= h >> 15;
+    return float(h & 0x00ffffffu) / 16777215.;
+}
+
+float DS_DaylightNoise(float2 p)
+{
+    int2 cell = int2(floor(p));
+    float2 f = frac(p); f = f * f * (3. - 2. * f);
+    return lerp(lerp(DS_DaylightHash(cell), DS_DaylightHash(cell + int2(1, 0)), f.x),
+                lerp(DS_DaylightHash(cell + int2(0, 1)), DS_DaylightHash(cell + int2(1, 1)), f.x), f.y);
+}
+
+float3 DS_DaylightCap(float2 UV, float3 Position, float3 Normal, float Edge, float Time,
+    float LightFraction, float3 WarmTint, float3 CoolTint, float DistrictContrast,
+    float HubIntensity, float3 SolarDirection, float3 WorldCm, float3 CameraCm, out float3 Glow)
+{
+    float3 base = DS_CinematicCap(UV, Position, Normal, Edge, Time, LightFraction,
+        WarmTint, CoolTint, DistrictContrast, HubIntensity, Glow);
+    float r = length(UV), a = atan2(UV.y, UV.x), sector = 6.2831853 / 24.;
+    float ribDistance = abs(frac(a / sector + .5) - .5) * sector * r;
+    float rib = 1. - smoothstep(28., 48. + fwidth(UV.x) + fwidth(UV.y), ribDistance);
+    float terrace = 1. - smoothstep(16., 40. + fwidth(r), abs(frac(r / 850. + .5) - .5) * 850.);
+    // Kilometre-scale translucency; windows retain the metric, filtered sampling above.
+    float district = DS_DaylightNoise(UV / 1500. + float2(8.3, 4.7));
+    float sky = .45 + .55 * DS_DaylightNoise(UV / 4200. + float2(1.6, 7.2));
+    float silhouettes = smoothstep(.32, .58, district) * .85;
+    float transmission = (1. - silhouettes) * (1. - rib * .96) * (1. - terrace * .86);
+    transmission *= smoothstep(1100., 1400., r) * (1. - smoothstep(14000., 14900., r));
+    // Transmitted image of the orbital Sun through the mirror glazing. Its ephemeris
+    // is distinct from the redirected city light; the 0.535-degree disk stays small.
+    float separation = length(normalize(WorldCm - CameraCm) - normalize(SolarDirection));
+    float footprint = max(fwidth(separation), .00005);
+    float disk = 1. - smoothstep(.00467 - footprint, .00467 + footprint, separation);
+    float aureole = exp(-pow(separation / .05, 2.));
+    Glow = float3(1., .91, .76) * (sky * .8 + aureole * 2. + disk * 2000.) * transmission + Glow * .008;
+    return base;
+}
+#endif

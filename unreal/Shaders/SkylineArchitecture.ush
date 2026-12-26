@@ -1,0 +1,30 @@
+#ifndef DS_SKYLINE_ARCHITECTURE_USH
+#define DS_SKYLINE_ARCHITECTURE_USH
+
+// P is baked mesh-local metres, not an unscaled unit cube. All skyline actors have
+// unit scale, so a 3.6 x 4.6 m window grid stays the same on every building mass.
+float3 DS_SkylineSurface(float3 P, float3 N, float3 Tint, float Windows,
+                        float WindowNits, out float3 Glow)
+{
+    float3 normal = abs(normalize(N));
+    float wall = 1.0 - smoothstep(0.2, 0.65, normal.z);
+    float2 uv = float2(normal.x > normal.y ? P.y : P.x, P.z) / float2(3.6, 4.6);
+    float2 cell = floor(uv);
+    float2 phase = frac(uv);
+    float2 footprint = max(fwidth(uv), 0.001);
+    float2 aperture = smoothstep(float2(0.15, 0.22) - footprint,
+                                 float2(0.15, 0.22) + footprint, phase)
+                    * (1.0 - smoothstep(float2(0.85, 0.79) - footprint,
+                                         float2(0.85, 0.79) + footprint, phase));
+    // Fade sub-pixel panes instead of creating another noisy far-distance grid.
+    float resolved = 1.0 - smoothstep(0.25, 0.8, max(footprint.x, footprint.y));
+    float pane = aperture.x * aperture.y * wall * saturate(Windows) * resolved;
+    float random = frac(sin(dot(cell, float2(127.1, 311.7))) * 43758.5453);
+    float district = frac(sin(dot(floor(cell / float2(5., 3.)), float2(47.3, 183.1))) * 25139.183);
+    float occupied = step(0.68, random) * step(0.32, district);
+    Glow = pane * occupied * max(WindowNits, 0.) * float3(1., 0.77, 0.48);
+    float3 glass = float3(0.018, 0.035, 0.047);
+    return lerp(Tint, glass, pane * 0.82);
+}
+
+#endif

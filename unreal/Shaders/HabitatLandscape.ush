@@ -1,0 +1,258 @@
+// Independent landscape materials. UV is continuous source arc/axial distance in metres.
+// Edge is a normalized shape radius: 0 inside, 1 at the shoreline or planting boundary.
+// Normal outputs are tangent-space microstructure; the mesh supplies all terrain relief.
+#ifndef DISTANT_STARS_HABITAT_LANDSCAPE
+#define DISTANT_STARS_HABITAT_LANDSCAPE
+
+float DS_LS_Hash(float2 p)
+{
+    float3 h = frac(float3(p.x, p.y, p.x) * float3(.1031, .1030, .0973));
+    h += dot(h, h.yzx + 33.33);
+    return frac((h.x + h.y) * h.z);
+}
+
+float2 DS_LS_Footprint(float2 UV)
+{
+    // Differentiate continuous metric coordinates, never a cell ID or wrapped phase.
+    return max(abs(ddx(UV)) + abs(ddy(UV)), float2(.0001, .0001));
+}
+
+float DS_LS_Resolved(float FootprintInCycles)
+{
+    return 1. - smoothstep(.25, .9, FootprintInCycles);
+}
+
+float DS_LS_Noise(float2 p, float2 Footprint)
+{
+    float2 i = floor(p), f = frac(p);
+    f = f * f * f * (f * (f * 6. - 15.) + 10.);
+    float n = lerp(lerp(DS_LS_Hash(i), DS_LS_Hash(i + float2(1., 0.)), f.x),
+                   lerp(DS_LS_Hash(i + float2(0., 1.)), DS_LS_Hash(i + 1.), f.x), f.y);
+    // All consumers use linear, centered noise. Unresolved octaves retain their mean.
+    return .5 + (n - .5) * DS_LS_Resolved(max(Footprint.x, Footprint.y));
+}
+
+float DS_LS_Sinc(float x)
+{
+    return abs(x) < .001 ? 1. - x * x / 6. : sin(x) / x;
+}
+
+float DS_LS_Wave(float2 UV, float2 Frequency, float Phase, float2 Footprint)
+{
+    float2 Width = abs(Frequency) * Footprint;
+    float Filter = DS_LS_Sinc(3.14159265 * Width.x) * DS_LS_Sinc(3.14159265 * Width.y);
+    return sin(6.2831853 * (frac(dot(UV, Frequency)) + Phase)) * Filter
+        * DS_LS_Resolved(Width.x + Width.y);
+}
+
+float DS_LS_PulseIntegral(float x, float Duty)
+{
+    float Whole = floor(x);
+    return Whole * Duty + min(x - Whole, Duty);
+}
+
+float DS_LS_Pulse(float Phase, float Width, float Duty)
+{
+    // Exact box-filtered coverage of the periodic interval [0,Duty), including seams.
+    // Reduce the phase before subtracting primitives to preserve precision at large UVs.
+    Phase = frac(Phase);
+    Width = max(Width, .0001);
+    float Lo = Phase - Width * .5, Hi = Phase + Width * .5;
+    float Coverage = saturate((DS_LS_PulseIntegral(Hi, Duty)
+                            - DS_LS_PulseIntegral(Lo, Duty)) / (Hi - Lo));
+    return lerp(Coverage, Duty, smoothstep(4., 12., Width));
+}
+
+float DS_LS_MainParkInfluence(float2 UV)
+{
+    float Radial = length((UV - float2(40., 2500.)) / float2(1000., 1800.));
+    return 1. - smoothstep(.8, 1.1, Radial);
+}
+
+// Shared, derivative-free tree distribution. Keep this identical to the placement script.
+float DS_LandscapeForest(float2 UV)
+{
+    float GlobalForest = saturate((sin(UV.x / 300.) + .7 * sin(UV.y / 430.)
+        + .6 * sin((UV.x + UV.y) / 190.) + .2 * sin((UV.x - UV.y) / 80.) - .15) * .65 + .35);
+    float LocalForest = saturate(.62 + .24 * sin((UV.x + UV.y * .3) / 105.)
+        + .20 * sin(UV.y / 130.) + .10 * cos((UV.x - UV.y) / 57.));
+    return lerp(GlobalForest, LocalForest, DS_LS_MainParkInfluence(UV));
+}
+
+float DS_LS_ForestFiltered(float2 UV, float2 Footprint)
+{
+    // Filter the clamped field, not its input: clamp(filtered input) biases its mean.
+    // Four box quadrature samples retain the same spatial mean at every footprint.
+    float2 q = Footprint * .28867513;
+    float Forest = .25 * (DS_LandscapeForest(UV + q) + DS_LandscapeForest(UV - q)
+        + DS_LandscapeForest(UV + float2(q.x, -q.y))
+        + DS_LandscapeForest(UV + float2(-q.x, q.y)));
+    // Local placement includes a 2*pi*57m wavelength; remove unresolved quadrature
+    // residuals before Nyquist. Average the region weight over the same footprint.
+    float Near = .25 * (DS_LS_MainParkInfluence(UV + q) + DS_LS_MainParkInfluence(UV - q)
+        + DS_LS_MainParkInfluence(UV + float2(q.x, -q.y))
+        + DS_LS_MainParkInfluence(UV + float2(-q.x, q.y)));
+    float Detail = 1. - smoothstep(65., lerp(245., 175., Near), max(Footprint.x, Footprint.y));
+    // Saturating the local .62-centered waves lowers their measured mean to about .617.
+    return lerp(lerp(.3683, .617, Near), Forest, Detail);
+}
+
+float3 DS_LS_Park(float2 UV, float2 Footprint, out float Forest, out float RoughVariation)
+{
+    Forest = DS_LS_ForestFiltered(UV, Footprint);
+    float Meadow = DS_LS_Noise(UV / float2(460., 710.) + float2(13.2, 9.7),
+                              Footprint / float2(460., 710.)) - .5;
+    float Soil = DS_LS_Noise(UV / float2(160., 240.) + float2(41.1, 18.6),
+                            Footprint / float2(160., 240.)) - .5;
+    // Linear low-saturation palette changes form broad meadow/soil/woodland regions.
+    // No road, path, paving grid, or tree-canopy highlights are painted into the ground.
+    float3 Color = lerp(float3(.142, .163, .101), float3(.070, .085, .052), Forest);
+    Color += Meadow * float3(.074, .054, .038) + Soil * float3(.044, .020, .018);
+    // Rotated, metric 2-8m turf/earth patches sit between broad land use and centimetre
+    // grain. Their centered signals fade to zero, preserving the distant macro palette.
+    float2 PatchUV = float2(.8 * UV.x + .6 * UV.y, -.6 * UV.x + .8 * UV.y);
+    float2 PatchFootprint = float2(.8 * Footprint.x + .6 * Footprint.y,
+                                 .6 * Footprint.x + .8 * Footprint.y);
+    float Turf = DS_LS_Noise(PatchUV / float2(3.3, 2.6) + float2(23.7, 61.2),
+                            PatchFootprint / float2(3.3, 2.6)) - .5;
+    float Earth = DS_LS_Noise(PatchUV / float2(7.7, 5.2) + float2(81.4, 37.9),
+                             PatchFootprint / float2(7.7, 5.2)) - .5;
+    Color *= 1. + .40 * Turf + .20 * Earth;
+    Color += Earth * float3(.012, .004, -.003);
+    RoughVariation = .065 * Turf - .045 * Earth;
+    return Color;
+}
+
+float DS_LS_RectArea(float2 Lo, float2 Hi)
+{
+    float2 Extent = max(0., Hi - Lo);
+    return Extent.x * Extent.y;
+}
+
+float3 DS_LS_FarmMean()
+{
+    // Means include planted rows, soil gaps, disjoint irrigation channels, and margins.
+    // Duties are fixed and independent of palette/period hashes, avoiding covariance bias.
+    float3 Crop = (float3(.083, .120, .065) + float3(.164, .177, .107)) * .5;
+    float3 Soil = (float3(.113, .095, .070) + float3(.155, .125, .088)) * .5;
+    float3 Irrigation = float3(.040, .049, .035);
+    float3 Margin = float3(.091, .084, .061);
+    float InteriorFraction = (314. * 184.) / (320. * 190.);
+    float3 Field = Soil + (Crop - Soil) * .8 + (Irrigation - Soil) * .01;
+    return lerp(Margin, Field, InteriorFraction);
+}
+
+float3 DS_LS_Farm(float2 UV, float2 Footprint)
+{
+    const float2 CellSize = float2(320., 190.);
+    const float3 Margin = float3(.091, .084, .061);
+    const float3 Irrigation = float3(.040, .049, .035);
+    // The 3x3 neighborhood exactly covers boxes up to two cells wide. Above that,
+    // blend the complete material to its explicit mean rather than selecting a crop.
+    float2 SampleWidth = min(Footprint, CellSize * 2.);
+    float2 Cell = floor(UV / CellSize);
+    // Clip in cell-local metres so a close pixel is not subtracted from kilometre UVs.
+    float2 LocalUV = UV - Cell * CellSize;
+    float2 Lo = LocalUV - SampleWidth * .5, Hi = LocalUV + SampleWidth * .5;
+    float InvArea = rcp(DS_LS_RectArea(Lo, Hi));
+    float3 Color = 0.;
+    [unroll]
+    for (int iy = -1; iy <= 1; ++iy)
+    {
+        [unroll]
+        for (int ix = -1; ix <= 1; ++ix)
+        {
+            float2 ID = Cell + float2(ix, iy), Origin = float2(ix, iy) * CellSize;
+            float CellArea = DS_LS_RectArea(max(Lo, Origin), min(Hi, Origin + CellSize));
+            Color += Margin * (CellArea * InvArea);
+            float2 FieldLo = max(Lo, Origin + 3.);
+            float2 FieldHi = min(Hi, Origin + CellSize - 3.);
+            float FieldArea = DS_LS_RectArea(FieldLo, FieldHi);
+            if (FieldArea > 0.)
+            {
+                float CropHash = DS_LS_Hash(ID + float2(7.2, 31.8));
+                float SoilHash = DS_LS_Hash(ID + float2(52.9, 4.6));
+                float Period = lerp(5.5, 8.5, DS_LS_Hash(ID + float2(19.3, 70.1)));
+                float Axis = step(.5, DS_LS_Hash(ID + float2(83.4, 25.7)));
+                float2 P = (FieldLo + FieldHi) * .5 - Origin;
+                float2 W = FieldHi - FieldLo;
+                // Uniform phase over eight rows makes finite, clipped field averages
+                // match the .8 crop/.01 channel means without bias from field length.
+                float RowPhase = 8. * DS_LS_Hash(ID + float2(127.6, 93.2));
+                float Row = lerp(P.x, P.y, Axis) / Period + RowPhase;
+                float RowWidth = lerp(W.x, W.y, Axis) / Period;
+                float Planted = DS_LS_Pulse(Row, RowWidth, .8);
+                // Channel occupies [.88,.96) of every eighth row, entirely in its soil gap.
+                float Channel = DS_LS_Pulse(Row / 8. - .88 / 8., RowWidth / 8., .08 / 8.);
+                float3 Crop = lerp(float3(.083, .120, .065), float3(.164, .177, .107), CropHash);
+                float3 Soil = lerp(float3(.113, .095, .070), float3(.155, .125, .088), SoilHash);
+                float3 Field = Soil + (Crop - Soil) * Planted + (Irrigation - Soil) * Channel;
+                Color += (Field - Margin) * (FieldArea * InvArea);
+            }
+        }
+    }
+    float CellFootprint = max(Footprint.x / CellSize.x, Footprint.y / CellSize.y);
+    return lerp(Color, DS_LS_FarmMean(), smoothstep(.65, 2., CellFootprint));
+}
+
+float3 DS_LS_GroundNormal(float2 UV, float2 Footprint)
+{
+    // Centimetre grain only: no relief is inferred from field boundaries or land use.
+    float A = DS_LS_Wave(UV, float2(17.1, 11.7), .13, Footprint);
+    float B = DS_LS_Wave(UV, float2(-9.3, 23.8), .41, Footprint);
+    float C = DS_LS_Wave(UV, float2(31.7, -7.4), .72, Footprint);
+    float2 Slope = .014 * float2(A + .4 * C, B - .3 * C);
+    return normalize(float3(Slope, 1.));
+}
+
+float3 DS_LandscapeSurface(float2 UV, float Edge, float Kind, float SurfaceNits,
+    out float3 Glow, out float Roughness, out float3 Normal)
+{
+    float2 Footprint = DS_LS_Footprint(UV);
+    float Forest = 0., RoughVariation = 0.;
+    float3 Color;
+    if (Kind < .5)
+        Color = DS_LS_Park(UV, Footprint, Forest, RoughVariation);
+    else
+        Color = DS_LS_Farm(UV, Footprint);
+
+    float Grain = DS_LS_Noise(UV / .16 + float2(7.1, 2.9), Footprint / .16) - .5;
+    Color += Grain * float3(.007, .007, .005);
+    float EdgeWidth = max(fwidth(Edge), .0001);
+    float Boundary = smoothstep(.88 - EdgeWidth, 1. + EdgeWidth, Edge);
+    Color = lerp(Color, float3(.116, .104, .077), Boundary * .24);
+    Roughness = clamp(.90 + .035 * Forest + .025 * Grain + RoughVariation, .84, .97);
+    Normal = DS_LS_GroundNormal(UV, Footprint);
+    // SurfaceNits is already the complete control; do not multiply Glow by it again.
+    // Suggested material default is 1.0. This is a small ambient lift, with PBR retained.
+    Glow = Color * max(0., SurfaceNits) * .1;
+    return Color;
+}
+
+float3 DS_LandscapeLake(float2 UV, float Edge, float Time,
+    out float3 Glow, out float Roughness, out float3 Normal)
+{
+    float2 Footprint = DS_LS_Footprint(UV);
+    float EdgeWidth = max(fwidth(Edge), .0001);
+    float Shore = smoothstep(.72 - EdgeWidth, 1. + EdgeWidth, Edge);
+    float WaterVariation = DS_LS_Noise(UV / 130. + float2(18.3, 6.2), Footprint / 130.) - .5;
+    float3 Color = lerp(float3(.016, .030, .025), float3(.048, .058, .039), Shore);
+    Color += WaterVariation * float3(.004, .006, .004);
+    float A = DS_LS_Wave(UV, float2(.31, .18), Time * .13, Footprint);
+    float B = DS_LS_Wave(UV, float2(-.63, .47), Time * -.19 + .27, Footprint);
+    float C = DS_LS_Wave(UV, float2(6.4, 3.9), Time * .31 + .61, Footprint);
+    Normal = normalize(float3(.025 * A + .005 * C, .020 * B - .004 * C, 1.));
+    Roughness = clamp(.225 + .060 * Shore + .015 * WaterVariation, .18, .30);
+    Glow = float3(0., 0., 0.); // Neither shore nor water emits light. Use Specular=.255.
+    return Color;
+}
+
+float3 DS_LandscapeFarmBuilding(float3 Position, float3 Normal, float SurfaceNits, out float3 Glow)
+{
+    // Neutral dielectric glazing for actual greenhouse geometry. No planar proxy, window
+    // grid, colored grow-light patch, or emissive roof is synthesized on the farmland.
+    Glow = float3(0., 0., 0.);
+    return float3(.047, .064, .055);
+}
+
+#endif

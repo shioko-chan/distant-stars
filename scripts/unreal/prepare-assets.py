@@ -12,10 +12,12 @@ edit = unreal.MaterialEditingLibrary
 def create_material(name, unlit=False, translucent=False):
     path = '/Game/Materials/' + name
     if unreal.EditorAssetLibrary.does_asset_exist(path):
-        unreal.EditorAssetLibrary.delete_asset(path)
+        return # Preserve materials edited in the editor.
     material = assets.create_asset(name, '/Game/Materials', unreal.Material, unreal.MaterialFactoryNew())
-    material.set_editor_property('two_sided', True)
+    material.set_editor_property('two_sided', False)
     material.set_editor_property('used_with_instanced_static_meshes', True)
+    if not translucent:
+        material.set_editor_property('used_with_nanite', True)
     if unlit:
         material.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_UNLIT)
     if translucent:
@@ -125,6 +127,7 @@ def create_material(name, unlit=False, translucent=False):
         edit.connect_material_property(metalness, '', unreal.MaterialProperty.MP_METALLIC)
         normal = lerp(color('FlatNormal', (0, 0, 1, 0)), texture('NormalTexture'), scalar('NormalStrength', 1))
         edit.connect_material_property(normal, '', unreal.MaterialProperty.MP_NORMAL)
+    emission = binary(unreal.MaterialExpressionMultiply, emission, scalar('EmissiveNits', 1))
     edit.connect_material_property(emission, '', unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     if translucent:
         edit.connect_material_property(scalar('Opacity', 1), '', unreal.MaterialProperty.MP_OPACITY)
@@ -134,15 +137,16 @@ def create_material(name, unlit=False, translucent=False):
 
 if not unreal.EditorAssetLibrary.does_asset_exist('/Game/Materials/T_LinearWhite'):
     linear_white = unreal.EditorAssetLibrary.duplicate_asset('/Engine/EngineResources/WhiteSquareTexture', '/Game/Materials/T_LinearWhite')
-linear_white = unreal.load_asset('/Game/Materials/T_LinearWhite')
-linear_white.set_editor_property('srgb', False)
-linear_white.set_editor_property('compression_settings', unreal.TextureCompressionSettings.TC_MASKS)
-unreal.EditorAssetLibrary.save_loaded_asset(linear_white)
+    linear_white.set_editor_property('srgb', False)
+    linear_white.set_editor_property('compression_settings', unreal.TextureCompressionSettings.TC_MASKS)
+    unreal.EditorAssetLibrary.save_loaded_asset(linear_white)
 
 create_material('M_SceneLit')
 create_material('M_SceneUnlit', unlit=True)
 create_material('M_SceneGlass', translucent=True)
+create_material('M_SceneUnlitGlass', unlit=True, translucent=True)
 runpy.run_path(str(Path(__file__).with_name('prepare-celestial.py')))
+runpy.run_path(str(Path(__file__).with_name('prepare-surfaces.py')))
 level = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 if not unreal.EditorAssetLibrary.does_asset_exist('/Game/Maps/DistantStars'):
     if not level.new_level('/Game/Maps/DistantStars'):
@@ -151,6 +155,16 @@ if not unreal.EditorAssetLibrary.does_asset_exist('/Game/Maps/DistantStars'):
         raise RuntimeError('Failed to save the startup map')
 # Imported glTF materials also need permutations for animated morph targets in cooked builds.
 parents = {}
+def enable_cat_usage(material):
+    changed = False
+    for key in ['used_with_skeletal_mesh', 'used_with_morph_targets']:
+        if not material.get_editor_property(key):
+            material.set_editor_property(key, True)
+            changed = True
+    if changed:
+        edit.recompile_material(material)
+        unreal.EditorAssetLibrary.save_loaded_asset(material)
+
 def native_cat_parent(parent):
     key = parent.get_path_name()
     if key in parents:
@@ -159,20 +173,17 @@ def native_cat_parent(parent):
     copy = unreal.load_asset(destination) if unreal.EditorAssetLibrary.does_asset_exist(destination) else unreal.EditorAssetLibrary.duplicate_asset(key, destination)
     parents[key] = copy
     if isinstance(copy, unreal.Material):
-        copy.set_editor_property('used_with_skeletal_mesh', True)
-        copy.set_editor_property('used_with_morph_targets', True)
-        edit.recompile_material(copy)
+        enable_cat_usage(copy)
     elif isinstance(copy, unreal.MaterialInstanceConstant):
-        edit.set_material_instance_parent(copy, native_cat_parent(parent.get_editor_property('parent')))
-    unreal.EditorAssetLibrary.save_loaded_asset(copy, only_if_is_dirty=False)
+        desired_parent = native_cat_parent(parent.get_editor_property('parent'))
+        if copy.get_editor_property('parent') != desired_parent:
+            edit.set_material_instance_parent(copy, desired_parent)
+    unreal.EditorAssetLibrary.save_loaded_asset(copy)
     return copy
 for path in unreal.EditorAssetLibrary.list_assets('/Game/Cat/cat/Materials', recursive=True):
     material = unreal.load_asset(path)
     if isinstance(material, unreal.Material):
-        material.set_editor_property('used_with_skeletal_mesh', True)
-        material.set_editor_property('used_with_morph_targets', True)
-        edit.recompile_material(material)
-        unreal.EditorAssetLibrary.save_loaded_asset(material, only_if_is_dirty=False)
+        enable_cat_usage(material)
     elif isinstance(material, unreal.MaterialInstanceConstant):
         parent = material.get_editor_property('parent')
         if not parent.get_path_name().startswith('/Game/Cat/Materials/Native_'):
@@ -182,8 +193,12 @@ for path in unreal.EditorAssetLibrary.list_assets('/Game/Cat/cat/Materials', rec
 for path in unreal.EditorAssetLibrary.list_assets('/Game/Cat', recursive=True):
     material = unreal.load_asset(path)
     if isinstance(material, unreal.MaterialInstanceConstant):
-        edit.set_material_usage_override(material, unreal.MaterialUsage.MATUSAGE_SKELETAL_MESH, True, True)
-        edit.set_material_usage_override(material, unreal.MaterialUsage.MATUSAGE_MORPH_TARGETS, True, True)
-        edit.update_material_instance(material)
-        unreal.EditorAssetLibrary.save_loaded_asset(material, only_if_is_dirty=False)
+        changed = False
+        for usage in [unreal.MaterialUsage.MATUSAGE_SKELETAL_MESH, unreal.MaterialUsage.MATUSAGE_MORPH_TARGETS]:
+            if not edit.has_material_usage_override(material, usage):
+                edit.set_material_usage_override(material, usage, True, True)
+                changed = True
+        if changed:
+            edit.update_material_instance(material)
+            unreal.EditorAssetLibrary.save_loaded_asset(material)
 unreal.log('DISTANT_STARS_NATIVE_ASSETS_READY')

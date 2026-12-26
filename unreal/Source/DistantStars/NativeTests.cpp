@@ -3,11 +3,33 @@
 #include "Engine/Texture2D.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "ResidenceTraffic.h"
+#include "ResidenceTrafficAsset.h"
+#include "OrbitalSky.h"
 #if WITH_EDITOR
 #include "TextureCompiler.h"
 #endif
 
 #if WITH_DEV_AUTOMATION_TESTS
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHabitatDaylightTest, "DistantStars.Native.HabitatDaylight",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FHabitatDaylightTest::RunTest(const FString& Parameters)
+{
+    const FVector Sun(49002096.41359413, 33340580.638839666, -134657598.75411373);
+    for (const double Elevation : {28., 38., 52.})
+    {
+        const FVector Start = AOrbitalSky::GuidedSunDirection(Sun, Elevation, 0);
+        TestTrue(TEXT("Design elevation is measured against the ring-bottom tangent"),
+            FMath::IsNearlyEqual(FMath::RadiansToDegrees(FMath::Asin(Start.Y)), Elevation, 1.e-9));
+        TestTrue(TEXT("Orbital azimuth is preserved"),
+            FMath::IsNearlyEqual(FMath::Atan2(Start.X, Start.Z), FMath::Atan2(Sun.X, Sun.Z), 1.e-9));
+        TestTrue(TEXT("Full spin closes"), Start.Equals(AOrbitalSky::GuidedSunDirection(Sun, Elevation, 2*UE_DOUBLE_PI), 1.e-9));
+        const FVector Half = AOrbitalSky::GuidedSunDirection(Sun, Elevation, UE_DOUBLE_PI);
+        TestTrue(TEXT("Half spin sweeps light onto opposite wall"),
+            Half.Equals(FVector(-Start.X, -Start.Y, Start.Z), 1.e-9));
+        TestTrue(TEXT("Direction stays normalized"), FMath::IsNearlyEqual(Half.SizeSquared(), 1., 1.e-9));
+    }
+    return true;
+}
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNativeCoordinateTest, "DistantStars.Native.Coordinates",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FNativeCoordinateTest::RunTest(const FString& Parameters)
@@ -58,7 +80,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNativeTrafficTest, "DistantStars.Native.Moving
 bool FNativeTrafficTest::RunTest(const FString& Parameters)
 {
     FResidenceTraffic Traffic;
-    if (!TestTrue(TEXT("Traffic paths load"), Traffic.Load())) return false;
+    auto Paths = LoadObject<UResidenceTrafficAsset>(nullptr, TEXT("/Game/Residence/Traffic"));
+    if (!TestNotNull(TEXT("Cooked traffic paths"), Paths)) return false;
+    Traffic.Initialize(Paths, {});
     auto Mesh = NewObject<UInstancedStaticMeshComponent>();
     Mesh->SetCanEverAffectNavigation(false);
     Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);

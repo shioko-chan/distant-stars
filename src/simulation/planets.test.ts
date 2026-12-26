@@ -41,7 +41,7 @@ describe('independent planetary development',()=>{
         const before=advanceMonths(s,Math.round((ship.arrivesAt-s.time)*12)-1);
         const empty=structuredClone(before); empty.ships.at(-1)!.cargo.food=0;
         const full=advanceMonths(before,1), control=advanceMonths(empty,1);
-        expect(full.worlds[MARS].stock.food-control.worlds[MARS].stock.food).toBeCloseTo(400);
+        expect(full.worlds[MARS].stock.food-control.worlds[MARS].stock.food).toBeCloseTo(576);
         expect(full.worlds[VENUS].stock).toEqual(control.worlds[VENUS].stock);
         expect(travelDistance(s.systems,HOME,MARS)).toBeGreaterThan(0);
     });

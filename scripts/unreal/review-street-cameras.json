@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "coordinateSystem": "right-handed-y-up-metres",
+  "width": 1920,
+  "height": 816,
+  "verticalFov": true,
+  "seconds": 0,
+  "screenPercentage": 100,
+  "warmupFrames": 300,
+  "captureFrames": 60,
+  "sampleStart": 0,
+  "sampleFrames": 60,
+  "cameras": [
+    {
+      "name": "Cinema_StreetJunction",
+      "position": [1135.5225677594456, -111.90218803504831, 4200],
+      "target": [1140.5428581467193, -178.7138388485655, 4850],
+      "fov": 58
+    }
+  ]
+}

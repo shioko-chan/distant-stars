@@ -1,0 +1,18 @@
+{
+  "Medium": {
+    "level": 1,
+    "screenPercentage": 67
+  },
+  "High": {
+    "level": 2,
+    "screenPercentage": 67
+  },
+  "Epic": {
+    "level": 3,
+    "screenPercentage": 100
+  },
+  "Cinematic": {
+    "level": 4,
+    "screenPercentage": 100
+  }
+}

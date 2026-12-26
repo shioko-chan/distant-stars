@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { connect, send, setCamera, type NativeObject, type SceneMode } from './bridge';
+import { connect, enterScene, replaceObjects, setCamera, type NativeObject, type SceneMode } from './bridge';
 import { add, length, scale, sub, unit, surfacePosition, type Camera, type Vec3 } from './math';
 export function useViewport(mode: SceneMode, key: string, initial: Camera, objects: NativeObject[], planetId?: string) {
-    const host = useRef<HTMLDivElement>(null), camera = useRef<Camera>(initial), objectRef = useRef(objects);
-    objectRef.current = objects;
+    const host = useRef<HTMLDivElement>(null), camera = useRef<Camera>(initial);
     const [revision, setRevision] = useState(0), [error, setError] = useState(''), [ready, setReady] = useState(false);
     const change = () => { setCamera(camera.current); setRevision(v => v + 1); };
     const focus = (point: Vec3, near = true) => { camera.current.position = scale(unit(point), near ? length(surfacePosition(unit(point), 0, planetId)) + .006 : 6); camera.current.target = [0, 0, 0]; change(); };
@@ -25,10 +24,9 @@ export function useViewport(mode: SceneMode, key: string, initial: Camera, objec
             }
             if (event.type === 'ready' && !opened) {
                 opened = true;
-                send({ type: 'scene', mode, key, planetId, objects: objectRef.current });
-                change();
+                enterScene(mode);
             }
-            if (event.type === 'scene-ready' && event.mode === mode) {
+            if (event.type === 'scene-ready' && event.scene === mode) {
                 setReady(true);
                 setError('');
                 change();
@@ -41,7 +39,7 @@ export function useViewport(mode: SceneMode, key: string, initial: Camera, objec
         return () => { close(); clearTimeout(unavailable); window.removeEventListener('resize', resize); };
     }, [mode, key]);
     useEffect(() => { if (ready)
-        send({ type: 'replace-objects', objects }); }, [objects, ready]);
+        replaceObjects(objects); }, [objects, ready]);
     const drag = useRef<{
         x: number;
         y: number;

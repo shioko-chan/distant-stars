@@ -1,19 +1,14 @@
 #pragma once
-
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "DistantStarsExperience.generated.h"
-
-class ACameraActor;
-class ADirectionalLight;
-class ASkyLight;
-class ARectLight;
-class UNativeRenderer;
 class SWebBrowser;
 class IHttpRouter;
 class FJsonObject;
+class USceneCatalog;
+class ULevelStreamingDynamic;
+class ANativeScene;
 class ADistantStarsExperience;
-
 UCLASS()
 class UDistantStarsInterface : public UObject
 {
@@ -22,31 +17,31 @@ class UDistantStarsInterface : public UObject
     UFUNCTION() void Submit(const FString &Message);
     TWeakObjectPtr<ADistantStarsExperience> Experience;
 };
-
+/** Browser hosting and scene routing only; scene actors own rendering and gameplay. */
 UCLASS()
 class DISTANTSTARS_API ADistantStarsExperience : public AActor
 {
     GENERATED_BODY()
   public:
-    ADistantStarsExperience();
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
-    virtual void Tick(float DeltaSeconds) override;
-
     void Submit(const FString &Message);
 
   private:
     void OpenInterface();
     void SendEvent(const TSharedRef<FJsonObject> &Event);
-    UPROPERTY() TObjectPtr<ACameraActor> Camera;
-    UPROPERTY() TObjectPtr<ADirectionalLight> Sun;
-    UPROPERTY() TObjectPtr<ASkyLight> Sky;
-    UPROPERTY() TArray<TObjectPtr<ARectLight>> ResidenceLights;
-    UPROPERTY() TObjectPtr<UNativeRenderer> Renderer;
+    void EnterScene(FName Id);
+    void UnloadScene();
+    UFUNCTION() void SceneShown();
+    void CaptureMouse(bool bCapture);
+    int32 ReceiveGeometry(const TArray<uint8> &Bytes, FString &Error);
+    UPROPERTY() TObjectPtr<USceneCatalog> Catalog;
+    UPROPERTY() TObjectPtr<ULevelStreamingDynamic> Level;
+    UPROPERTY() TObjectPtr<ANativeScene> Scene;
     UPROPERTY() TObjectPtr<UDistantStarsInterface> Interface;
+    FName SceneId;
+    uint32 Generation = 0;
     TSharedPtr<SWebBrowser> Browser;
     TSharedPtr<IHttpRouter> Router;
     FDelegateHandle RequestHandler;
-    bool bMotionEnabled = true;
-    double ResidenceSeconds = 0;
 };

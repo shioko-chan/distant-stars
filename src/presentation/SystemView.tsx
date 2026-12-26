@@ -14,7 +14,7 @@ export function SystemView({ system, worlds, intel, onSelect, onSurface, onExplo
     const planet=system.bodies.find(b=>b.id===selected),colony=planet&&worlds[planet.id],record=planet&&intel[planet.id];
     const bodies=system.bodies.map((body,i)=>({body,point:[Math.cos(i*2.4+.3)*(1.4+i*.62),0,Math.sin(i*2.4+.3)*(1.4+i*.62)] as Vec3}));
     const objects=useMemo(()=>{
-        const result:NativeObject[]=[{id:'sun',position:[0,0,0],radius:.34,color:'#ffe1a2',unlit:true,texture:system.id==='sol'?'/textures/solar/sun.jpg':undefined}];
+        const result:NativeObject[]=[{id:'sun',position:[0,0,0],radius:.34,color:system.id==='sol'?'#fffaf2':'#ffe1a2',unlit:true}];
         bodies.forEach(({body,point},i)=>{result.push(ring('orbit:'+body.id,[0,0,0],1.4+i*.62,selected===body.id?'#647263':'#23313d'),{id:body.id,position:point,radius:body.kind==='气态'?.2:.12,color:solarTexture(body.id)?'#ffffff':body.primary?'#80b9ae':'#9ca2b1',texture:solarTexture(body.id)});});return result;
     },[system,selected]);
     const view=useViewport('system',system.id,{position:[0,7,8],target:[0,0,0],fov:46},objects);

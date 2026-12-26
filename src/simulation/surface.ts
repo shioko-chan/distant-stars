@@ -1,5 +1,5 @@
 import { terrainSample } from './terrain';
-import { ZONES } from '../content/catalog';
+import { LOCAL_RULES, ZONES } from '../content/catalog';
 import type { SurfaceDraft, SurfacePoint, SurfaceProject, WorldState, Zone } from './types';
 
 export const PLAN_LIMIT = 96;
@@ -77,7 +77,7 @@ export function surfacePower(w: WorldState, zone: Zone) {
 export function settleSurface(w: WorldState) {
     for (const p of w.surface) {
         if (p.progress >= 100) { p.status = '已建成'; continue; }
-        if (w.stability <= 20) { p.status = '等待地方秩序恢复'; continue; }
+        if (w.stability <= LOCAL_RULES.constructionStability) { p.status = '等待地方秩序恢复'; continue; }
         if (p.kind === 'zone' && p.zone !== 'reserve' && !roadAccess(p, w.surface)) { p.status = '缺少道路：在分区旁铺路，等待道路完成 50%'; continue; }
         const step = Math.min(100 - p.progress, (p.kind === 'road' ? 3 : 1.5) * w.finance.budget * (1 + w.tech.industry * .1) / (1 + surfaceProfile(p, w.planetId).slope / 5));
         const goods = step * p.cost / 1000;

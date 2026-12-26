@@ -8,9 +8,19 @@
       "Name": "DistantStars",
       "Type": "Runtime",
       "LoadingPhase": "Default"
+    },
+    {
+      "Name": "DistantStarsEditor",
+      "Type": "Editor",
+      "LoadingPhase": "Default"
     }
   ],
   "Plugins": [
+    {
+      "Name": "GeometryScripting",
+      "Enabled": true,
+      "TargetAllowList": ["Editor"]
+    },
     {
       "Name": "ProceduralMeshComponent",
       "Enabled": true

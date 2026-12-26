@@ -1,0 +1,159 @@
+// Native habitat surface patterns. Source: web habitatShell/cityGreenery, 2291179.
+// UVs and local source coordinates are metres. Preserve pixel-footprint filtering.
+#ifndef DISTANT_STARS_SURFACES
+#define DISTANT_STARS_SURFACES
+
+    float surfaceHash(float2 p) { p = frac(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return frac(p.x * p.y); }
+    float surfaceNoise(float2 p) {
+        float2 i = floor(p), f = frac(p); f = f * f * (3.0 - 2.0 * f);
+        return lerp(lerp(surfaceHash(i), surfaceHash(i + float2(1, 0)), f.x), lerp(surfaceHash(i + float2(0, 1)), surfaceHash(i + (float2)(1)), f.x), f.y);
+    }
+    // Fades features narrower than a pixel to their average instead of letting them shimmer.
+    float surfaceDetail(float2 cells) { return 1.0 - smoothstep(.35, 1.0, max(fwidth(cells.x), fwidth(cells.y))); }
+
+float3 DS_CAP_INNER(float2 vPatternUv, float3 vPatternPosition, float3 vNormal,
+    float vPatternEdge, float uTime, float LightFraction, float3 WarmTint, float3 CoolTint, out float3 Glow)
+{
+    float3 patternColor = 1, patternGlow = 0;
+
+    float2 p = vPatternUv; float r = length(p), a = atan2(p.y, p.x), s = a * r;
+    float2 fine = float2(s / 3.2, r / 4.2), block = float2(s / 46.0, r / 34.0);
+    float fineDetail = surfaceDetail(fine), blockDetail = surfaceDetail(block);
+    float room = step(.6, surfaceHash(floor(fine)));
+    float pane = step(.1, frac(fine.x)) * step(.22, frac(fine.y));
+    float blockHash = surfaceHash(floor(block) + 3.1);
+    float occupancy = lerp(.45, smoothstep(.2, .85, blockHash), blockDetail);
+    // Up close individual rooms; farther away whole blocks are lit or dark; beyond that a dim average.
+    float blockLit = step(.55, blockHash) * (.12 + .3 * surfaceHash(floor(block) + 9.7));
+    float windows = lerp(lerp(.022, blockLit, blockDetail), room * pane * occupancy, fineDetail);
+    // Behind the row of towers along the floor, the wall is plain hull: dark plates, sparse service lights.
+    float rim = smoothstep(13600.0, 14100.0, r);
+    windows *= (1.0 - rim) * LightFraction;
+    // Thin lines fade to their average coverage, so distance never brightens the wall.
+    float ledge = lerp(.035, 1.0 - smoothstep(0.0, 1.2, abs(frac(r / 68.0 + .5) - .5) * 68.0), surfaceDetail((float2)(r / 3.4)));
+    float promenadeWidth = 9.0 + fwidth(r) * 2.0;
+    float promenade = (1.0 - smoothstep(4.0, promenadeWidth, abs(frac(r / 850.0 + .5) - .5) * 850.0)) * 9.0 / promenadeWidth;
+    float sector = 6.2831853 / 24.0, ribDistance = abs(frac(a / sector + .5) - .5) * sector * r;
+    float rib = 1.0 - smoothstep(16.0, 22.0 + fwidth(s) * 2.0, ribDistance);
+    // Dark albedo: the cabin's directional sun would otherwise light a face no sunlight reaches.
+    float3 glass = float3(.02, .026, .032), concrete = float3(.09, .1, .11);
+    patternColor = lerp(lerp(concrete, glass, lerp(.7, pane, fineDetail)), float3(.05, .055, .06), max(rib, ledge));
+    // Hull plates 24 × 12 m with dark seams and occasional service lamps, fading to their average with distance.
+    float2 plate = float2(s / 24.0, r / 12.0), plateEdge = abs(frac(plate) - .5);
+    float plateDetail = surfaceDetail(plate);
+    float seam = lerp(.08, smoothstep(.465, .495, max(plateEdge.x * 1.0, plateEdge.y)), plateDetail);
+    float serviceLamp = step(.9, surfaceHash(floor(plate) + 5.3)) * (1.0 - smoothstep(.03, .07, length((frac(plate) - float2(.5, .15)) * float2(2.0, 1.0))));
+    float3 hullPlate = float3(.05, .055, .06) * (.7 + .6 * surfaceHash(floor(plate))) * (1.0 - .6 * seam);
+    // Self-lit rather than lit: the residence's cabin lights must not tint the hull outside its glass.
+    patternColor = lerp(patternColor, hullPlate * .15, rim);
+    float3 lamp = lerp(WarmTint, CoolTint, step(.72, blockHash));
+    float hub = 1.0 - smoothstep(900.0, 1300.0, r);
+    patternGlow = windows * lamp * (1.0 - rib) * (1.0 - ledge) * 1.05
+        + ledge * float3(.65, .7, .72) * .07 + promenade * float3(.7, .65, .5) * .15
+        + rib * (lerp(.015, step(.94, frac(r / 90.0)), surfaceDetail((float2)(r / 5.0))) * float3(.8, .65, .45) * .4 + float3(.008, .009, .01))
+        + hub * float3(.9, .95, 1.0) * 1.6;
+    patternGlow = lerp(patternGlow, hullPlate * .45 + lerp(.004, serviceLamp, plateDetail) * float3(.5, .85, 1.0) * 1.4
+        + seam * plateDetail * float3(.01, .02, .03), rim);
+
+    Glow = patternGlow;
+    return patternColor;
+}
+float3 DS_HULL(float2 vPatternUv, float3 vPatternPosition, float3 vNormal,
+    float vPatternEdge, float uTime, float LightFraction, float3 WarmTint, float3 CoolTint, out float3 Glow)
+{
+    float3 patternColor = 1, patternGlow = 0;
+
+    float2 p = vPatternUv; float r = length(p), a = atan2(p.y, p.x);
+    float2 plate = float2(a * r, r) / float2(64.0, 48.0);
+    float seam = surfaceDetail(plate) * (1.0 - smoothstep(.0, .04, min(min(frac(plate.x), 1.0 - frac(plate.x)), min(frac(plate.y), 1.0 - frac(plate.y)))));
+    float sector = 6.2831853 / 36.0;
+    float rib = 1.0 - smoothstep(10.0, 16.0, abs(frac(a / sector + .5) - .5) * sector * r);
+    patternColor = (float3)(.72 + .2 * surfaceHash(floor(plate))) * (1.0 - .45 * seam) * lerp(1.0, .6, rib);
+    float blink = step(.6, frac(uTime * .5 + floor(r / 300.0) * .13));
+    patternGlow = rib * step(.985, frac(r / 300.0)) * blink * float3(1.0, .2, .15) * 4.0;
+
+    Glow = patternGlow;
+    return patternColor;
+}
+float3 DS_PARK(float2 vPatternUv, float3 vPatternPosition, float3 vNormal,
+    float vPatternEdge, float uTime, float LightFraction, float3 WarmTint, float3 CoolTint, out float3 Glow)
+{
+    float3 patternColor = 1, patternGlow = 0;
+
+    float2 p = vPatternUv;
+    float n = surfaceNoise(p / 38.0) * .6 + surfaceNoise(p / 9.0) * .4;
+    float canopy = smoothstep(.42, .68, surfaceNoise(p / 26.0 + 7.0));
+    patternColor = lerp(lerp(float3(.2, .42, .16), float3(.34, .54, .2), n), lerp(float3(.06, .19, .08), float3(.12, .3, .12), n), canopy);
+    float2 q = p / 170.0 + float2(surfaceNoise(p / 310.0), surfaceNoise(p / 310.0 + 3.0)) * .9;
+    float2 g = abs(frac(q) - .5) * 170.0;
+    float d = min(g.x, g.y), w = max(2.5, fwidth(d) * 1.5);
+    float path = (1.0 - smoothstep(w * .5, w, d)) * 2.5 / w;
+    patternColor = lerp(patternColor, float3(.66, .63, .56), path);
+    patternGlow = path * float3(1.0, .78, .48) * .45 + patternColor * .1;
+
+    Glow = patternGlow;
+    return patternColor;
+}
+float3 DS_LAKE(float2 vPatternUv, float3 vPatternPosition, float3 vNormal,
+    float vPatternEdge, float uTime, float LightFraction, float3 WarmTint, float3 CoolTint, out float3 Glow)
+{
+    float3 patternColor = 1, patternGlow = 0;
+
+    float2 p = vPatternUv;
+    float ripple = surfaceNoise(p / 14.0 + float2(uTime * .05, 0.0)) * surfaceNoise(p / 5.0 - float2(0.0, uTime * .08));
+    float sparkle = lerp(.07, smoothstep(.3, .55, ripple), surfaceDetail(p / 5.0));
+    float shore = smoothstep(.93, .985, vPatternEdge);
+    patternColor = lerp(float3(.02, .09, .13), float3(.05, .25, .28), smoothstep(.55, 1.0, vPatternEdge));
+    patternGlow = shore * WarmTint * 1.3; // Reflections come from lighting, not emissive sparkle.
+
+    Glow = patternGlow;
+    return patternColor;
+}
+float3 DS_FARM(float2 vPatternUv, float3 vPatternPosition, float3 vNormal,
+    float vPatternEdge, float uTime, float LightFraction, float3 WarmTint, float3 CoolTint, out float3 Glow)
+{
+    float3 patternColor = 1, patternGlow = 0;
+
+    float2 p = vPatternUv;
+    float2 field = p / float2(320.0, 190.0), f = frac(field);
+    float h = surfaceHash(floor(field));
+    float border = 1.0 - smoothstep(0.0, .03, min(min(f.x, 1.0 - f.x) * 1.6, min(f.y, 1.0 - f.y)));
+    float along = h > .5 ? p.x : p.y;
+    float rows = lerp(.5, .5 + .5 * sin(along * 2.1), surfaceDetail((float2)(along / 3.0)));
+    // Mostly greens and ripening gold with gentle variation; a few hydroponic fields under grow lights.
+    float3 crop = h < .35 ? float3(.24, .44, .15) : h < .55 ? float3(.46, .45, .2) : h < .92 ? float3(.18, .36, .14) : float3(.26, .2, .3);
+    crop *= .85 + .3 * surfaceNoise(p / 90.0);
+    patternColor = crop * (.72 + .28 * rows) * (1.0 - .55 * border);
+    float hydroponic = step(.92, h);
+    patternGlow = hydroponic * float3(.8, .3, .7) * (.18 + .12 * rows) + crop * .08 + border * float3(.35, .75, 1.0) * .12;
+
+    Glow = patternGlow;
+    return patternColor;
+}
+float3 DS_VERTICAL_FARM(float2 vPatternUv, float3 vPatternPosition, float3 vNormal,
+    float vPatternEdge, float uTime, float LightFraction, float3 WarmTint, float3 CoolTint, out float3 Glow)
+{
+    float3 patternColor = 1, patternGlow = 0;
+
+    float floors = (vPatternPosition.y + .5) * 22.0;
+    float floorLine = frac(floors);
+    float litFloor = lerp(.75, step(.25, floorLine), surfaceDetail((float2)(floors)));
+    float wall = 1.0 - step(.5, abs(vNormal.y));
+    patternColor = float3(.55, .7, .75);
+    patternGlow = wall * (litFloor * float3(.95, .25, .8) * 1.7 + (1.0 - litFloor) * float3(.1, .6, .25) * .6);
+
+    Glow = patternGlow;
+    return patternColor;
+}
+
+// Two crossing wave trains in metres; filter waves below a pixel to the flat normal.
+float3 DS_WaterNormal(float2 p, float t, float strength)
+{
+    float2 a = float2(.8, .6), b = float2(-.6, .8);
+    float fa = dot(p, a) * 2.4 + t * 1.3;
+    float fb = dot(p, b) * 5.1 - t * 1.7;
+    float2 slope = a * cos(fa) * surfaceDetail(p / 2.6)
+                 + b * cos(fb) * .35 * surfaceDetail(p / 1.2);
+    return normalize(float3(-slope * strength, 1));
+}
+#endif

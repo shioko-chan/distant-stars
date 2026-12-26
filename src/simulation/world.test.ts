@@ -24,13 +24,13 @@ describe('first playable baseline', () => {
     it('keeps an unattended home viable for 600 years and researches all five directions', () => { const s = advanceMonths(createGame(), 7200), w = s.worlds['sol-planet-2']; expect(s.failed).toBe(false); expect(w.population).toBeGreaterThan(1e9); expect(w.stock.food).toBeGreaterThan(0); expect(w.support).toBeGreaterThan(35); for (const level of Object.values(w.tech))
         expect(level).toBeGreaterThan(0); expect(shipSpeed(w, 'probe')).toBeLessThanOrEqual(.25); expect(w.cohorts).toHaveLength(12); });
     it('creates different economic, political and surface histories under different policies', () => { const base = createGame(); const a = advanceMonths(action(base, directive('sol-planet-2', 'policy', 'industry')), 1200).worlds['sol-planet-2']; const b = advanceMonths(action(base, directive('sol-planet-2', 'policy', 'ecology')), 1200).worlds['sol-planet-2']; expect(a.ecology).toBeLessThan(b.ecology - 20); expect(a.industry).toBeGreaterThan(b.industry); expect(a.support).not.toBeCloseTo(b.support, 0); expect(a.districts[1].pollution).toBeGreaterThan(b.districts[1].pollution); });
-    it('delivers physical relief cargo only with its ship', () => { let s = remote(); const prior = s.worlds['star-1-planet-1'].stock.food; s = action(s, { type: 'launch', originId: 'sol-planet-2', targetId: 'star-1-planet-1', kind: 'freighter', authorization: 'adaptive', risk: .5, goal: 'farm' }); expect(s.worlds['star-1-planet-1'].stock.food).toBe(prior); expect(s.ships[0].cargo.food).toBe(400); expect(s.worlds['sol-planet-2'].stock.food).toBeLessThan(createGame().worlds['sol-planet-2'].stock.food); });
+    it('delivers physical relief cargo only with its ship', () => { let s = remote(); const prior = s.worlds['star-1-planet-1'].stock.food; s = action(s, { type: 'launch', originId: 'sol-planet-2', targetId: 'star-1-planet-1', kind: 'freighter', authorization: 'adaptive', risk: .5, goal: 'farm' }); expect(s.worlds['star-1-planet-1'].stock.food).toBe(prior); expect(s.ships[0].cargo.food).toBe(576); expect(s.worlds['sol-planet-2'].stock.food).toBeLessThan(createGame().worlds['sol-planet-2'].stock.food); });
     it('can discover and influence the fixed civilization through delayed contact', () => { let s = launch(createGame(), 'probe', 'star-8-planet-1'); s = advanceMonths(s, Math.ceil((s.ships[0].arrivesAt - 2180 + s.systems[8].distance) * 12) + 1); expect(s.intel['star-8-planet-1'].survey?.anomaly).toBe('civilization'); s = action(s, directive('star-8-planet-1', 'contact', 'exchange')); s = advanceMonths(s, Math.ceil(s.systems[8].distance * 12) + 120); expect(s.worlds['star-8-planet-1'].contact).toBe('exchange'); expect(s.worlds['star-8-planet-1'].alienTrust).toBeGreaterThan(50); });
     it('stops on a received major event without advancing through the pause', () => { let s = createGame(); s.worlds['sol-planet-2'].stock.food = 0; const next = advanceMonths(s, 240, true); expect(next.pauseRequested).toBe(true); expect(next.tick).toBeLessThan(240); });
     it('requires combined construction and cargo stocks instead of spending the same goods twice',()=>{
-        const s=remote();s.worlds['sol-planet-2'].stock.goods=310;
+        const s=remote();s.worlds['sol-planet-2'].stock.goods=211;
         const result=applyAction(s,{type:'launch',originId:'sol-planet-2',targetId:'star-1-planet-1',kind:'freighter',authorization:'adaptive',risk:.5,goal:'farm'});
-        expect(result.error).not.toBe('');expect(result.state.worlds['sol-planet-2'].stock.goods).toBe(310);expect(result.state.ships).toHaveLength(0);
+        expect(result.error).not.toBe('');expect(result.state.worlds['sol-planet-2'].stock.goods).toBe(211);expect(result.state.ships).toHaveLength(0);
     });
     it('organizes authorized local expansion without disclosing it before light arrival', () => {
         let s = remote();
@@ -58,7 +58,7 @@ describe('first playable baseline', () => {
         expect(s.worlds['star-1-planet-1'].population).toBe(population);
         s = advanceMonths(s, Math.ceil(s.systems[1].distance * 12));
         expect(s.ships[0].targetId).toBe('sol-planet-2');
-        expect(s.ships[0].passengers).toBeGreaterThan(0);
+        expect(s.ships[0].passengers).toBe(6000);
         expect(s.knownShips[0].targetId).toBe('star-1-planet-1');
     });
     it('runs 8 worlds and 100 ships with bounded snapshots for a century', () => {

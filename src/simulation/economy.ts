@@ -1,6 +1,6 @@
 import { HOME } from './locations';
 import { settleSurface, surfacePower } from './surface';
-import { BALANCE, POLICIES, PROJECTS, RESEARCH } from '../content/catalog';
+import { annualStockUnits, annualTaxBase, BALANCE, FISCAL, LOCAL_RULES, POLICIES, PROJECTS, RESEARCH, reserveMonths, SUPPLY_MONTHS } from '../content/catalog';
 import { deterministicNoise } from './rng';
 import type { ResearchFocus, StarSystem, WorldState, Zone } from './types';
 export const clamp = (n: number, low = 0, high = 100) => Math.max(low, Math.min(high, n));
@@ -8,14 +8,19 @@ export interface LocalEvent {
     title: string;
     cause: string[];
     critical?: boolean;
+    includeSupplyReport?: boolean;
 }
 /** One fixed month. No rendering, wall clock, or random calls. */
 export function settleWorld(w: WorldState, system: StarSystem, time: number): LocalEvent[] {
     const events: LocalEvent[] = [];
     const planet=system.bodies.find(b=>b.id===w.planetId)!;
-    settleSurface(w);
     const dt = 1 / 12, p = POLICIES[w.policy];
-    const units = Math.max(1, w.population * BALANCE.stockPerPerson);
+    const units = annualStockUnits(w.population);
+    const supplyMonths = reserveMonths(w.stock, w.population);
+    const wasInCrisis = w.crisis;
+    const openingEnergy = w.stock.energy;
+    settleSurface(w);
+    const constructionEnergy = openingEnergy - w.stock.energy;
     const oldSupport = w.support, oldAutonomy = w.autonomy, oldEcology = w.ecology;
     const logistics = clamp(55 + w.districts.filter(d => d.hub).length * 5 - w.districts.reduce((s, d) => s + d.damage, 0) / 12, 25, 100) / 100;
     const localPower = new Map<Zone, number>();
@@ -23,7 +28,7 @@ export function settleWorld(w: WorldState, system: StarSystem, time: number): Lo
         if (!localPower.has(zone)) localPower.set(zone, surfacePower(w, zone) + w.districts.reduce((s, d) => s + (d.zone === zone ? 1 : 0) * (d.progress / 100 + .2) * (1 - d.damage / 100), 0));
         return localPower.get(zone)!;
     };
-    const shortage = w.stock.food < units * .12 || w.stock.energy < units * .12;
+    const shortage = supplyMonths < SUPPLY_MONTHS.shortage;
     const efficiency = (shortage ? BALANCE.shortageEfficiency : 1) * (.65 + w.stability * .0035) * (BALANCE.logisticsFloor + logistics * (1 - BALANCE.logisticsFloor));
     const foodOutput = units * (1.1 + zonePower('farm') * .15) * (.7 + w.ecology * .004) * (1 + w.tech.ecology * .1) * efficiency;
     const foodDemand = units * (w.policy === 'ration' ? .75 : 1);
@@ -42,11 +47,12 @@ export function settleWorld(w: WorldState, system: StarSystem, time: number): Lo
     w.industry = clamp(w.industry + (zonePower('industry') * .3 * p.industry * efficiency - w.industry * .008) * dt, 2, 100);
     const priceTarget = clamp(1 + (2 - Math.min(w.stock.food, w.stock.goods, w.stock.energy) / units) * .25, .6, 4);
     w.finance.price += (priceTarget - w.finance.price) * dt;
-    const baseIncome = 300 + Math.log10(Math.max(w.population, 1)) * 180;
-    w.finance.revenue = baseIncome * (w.finance.tax / .22) * (w.policy === 'autonomy' ? .8 : 1) * (w.support / 100 + .3);
+    const baseIncome = annualTaxBase(w.population);
+    const taxMultiplier = (w.finance.tax / BALANCE.tax) ** FISCAL.taxElasticity;
+    w.finance.revenue = baseIncome * taxMultiplier * (w.policy === 'autonomy' ? FISCAL.autonomyShare : 1) * (w.support / 100 + .3);
     w.finance.interest = w.finance.debt * BALANCE.debtInterest;
     w.finance.expenses = baseIncome * (.52 + w.finance.budget * .17) + w.finance.interest + w.districts.filter(d => d.hub).length * 12;
-    w.finance.limit = baseIncome * 35;
+    w.finance.limit = baseIncome * FISCAL.creditYears;
     const change = (w.finance.revenue - w.finance.expenses) * dt;
     w.finance.balance += change;
     if (w.finance.balance < 0) {
@@ -72,7 +78,7 @@ export function settleWorld(w: WorldState, system: StarSystem, time: number): Lo
         const targetAxes = [clamp(40 + distancePressure * 8 + (w.policy === 'autonomy' ? 20 : w.policy === 'industry' ? -10 : 0) - (shortage ? 20 : 0)), clamp(55 + (70 - c.living) * .6), clamp(55 + (w.ecology - 65) * .8 + (c.profession === 'workers' ? 15 : -10)), clamp(50 + (w.finance.price - 1) * -12)];
         c.axes = c.axes.map((v, i) => clamp(v + (targetAxes[i] - v) * dt * BALANCE.politicalInertia)) as typeof c.axes;
         const alignment = 100 - c.axes.reduce((sum, v, i) => sum + Math.abs(v - p.axes[i]), 0) / 4;
-        const targetSupport = clamp(c.living * .55 + alignment * .45 - (w.finance.tax - .22) * 100 - (shortage ? 25 : 0));
+        const targetSupport = clamp(c.living * .55 + alignment * .45 - (w.finance.tax - BALANCE.tax) * 100 - (shortage ? 25 : 0));
         c.support = clamp(c.support + (targetSupport - c.support) * dt * .12);
         c.identity = clamp(c.identity - distancePressure * .02 * dt + (w.tech.governance * .01) * dt);
         c.young = clamp(c.young + (.22 - c.young) * dt * .01, 0, 1);
@@ -92,7 +98,7 @@ export function settleWorld(w: WorldState, system: StarSystem, time: number): Lo
     for (const d of w.districts) {
         const available = w.stock.goods > units * .2 && w.stock.energy > units * .2 && w.finance.balance > 30;
         const terrain = d.terrain === 'mountain' ? .65 : d.terrain === 'desert' ? .8 : 1;
-        if (available && w.stability > 20) {
+        if (available && w.stability > LOCAL_RULES.constructionStability) {
             const build = dt * (1 + w.tech.industry * .1) * terrain * logistics * d.priority * w.finance.budget;
             d.progress = clamp(d.progress + build * (d.zone === 'reserve' ? .5 : BALANCE.constructionRate));
             d.density = clamp(d.density + build * .015, 0, 4);
@@ -113,15 +119,15 @@ export function settleWorld(w: WorldState, system: StarSystem, time: number): Lo
     }
     if (shortage && !w.crisis) {
         w.crisis = true;
-        events.push({ title: '生存危机', cause: ['本地库存不足', '生产与消费失衡', '可以补给、配给或疏散'], critical: true });
+        events.push({ title: '生存危机', cause: [`月初食物或能源储备低于 ${SUPPLY_MONTHS.shortage} 个标准月`, `两者均达 ${SUPPLY_MONTHS.recovery} 个月后解除危机`, '可以补给、配给或疏散'], critical: true, includeSupplyReport: true });
     }
-    if (!shortage && w.crisis) {
+    if (supplyMonths >= SUPPLY_MONTHS.recovery && w.crisis) {
         w.crisis = false;
-        events.push({ title: '恢复基础供给', cause: ['地方生产恢复', '配给或外部补给', '自动修复受损基础设施'] });
+        events.push({ title: '恢复基础供给', cause: [`月初食物与能源储备均达到 ${SUPPLY_MONTHS.recovery} 个标准月`, '可重新评估生产和拓荒授权'] });
     }
-    if (w.population < 1000 && w.stage !== -1) {
+    if (w.population < BALANCE.failurePopulation && w.stage !== -1) {
         w.stage = -1;
-        events.push({ title: '前哨失去延续能力', cause: ['人口低于 1,000', '长期供给或运输失败', '剩余人口仍可疏散或救援'], critical: true });
+        events.push({ title: '前哨失去延续能力', cause: [`人口低于 ${BALANCE.failurePopulation}`, '长期供给或运输失败', '剩余人口仍可疏散或救援'], critical: true });
     }
     if (w.stability < 20 && w.regime !== 'federation') {
         w.regime = 'federation';
@@ -151,12 +157,23 @@ export function settleWorld(w: WorldState, system: StarSystem, time: number): Lo
             w.stock.components -= units * .0002;
         }
     }
-    if (w.spaceport > 0 && w.spaceport < 100 && w.stock.components > units * .2)
-        w.spaceport = clamp(w.spaceport + dt * 2 * w.finance.budget);
-    const stage = time - w.foundedAt < 5 ? 0 : shortage ? 1 : w.industry < 30 ? 2 : w.industry < 55 ? 3 : w.spaceport < 100 ? 4 : 5;
-    if (stage > w.stage && w.population >= 1000) {
-        w.stage = stage;
-        events.push({ title: ['着陆', '临时前哨', '基础自持', '区域工业化', '成熟世界', '恒星系中心'][stage], cause: ['能源与食物供给', '地方工业持续建设', `工业能力 ${w.industry.toFixed(0)}`] });
+    if (w.spaceport > 0 && w.spaceport < LOCAL_RULES.maturePort && w.stock.components > units * .2)
+        w.spaceport = Math.min(LOCAL_RULES.maturePort, w.spaceport + dt * LOCAL_RULES.orbitalProgressPerYear * w.finance.budget);
+    if (w.population >= BALANCE.failurePopulation) {
+        const settled = time - w.foundedAt >= LOCAL_RULES.landingYears;
+        const totalEnergyDemand = energyUse + constructionEnergy / dt;
+        const coversDemand = foodOutput >= foodDemand && power >= totalEnergyDemand;
+        let stage = settled ? 1 : 0;
+        if (settled && !w.crisis && supplyMonths >= SUPPLY_MONTHS.selfSufficient && coversDemand) {
+            stage = w.industry < LOCAL_RULES.regionalIndustry ? 2 : w.industry < LOCAL_RULES.matureIndustry ? 3 : w.spaceport < LOCAL_RULES.maturePort ? 4 : 5;
+        }
+        if (w.planetId !== HOME && wasInCrisis && shortage && w.stage >= 2) {
+            w.stage = 1;
+            events.push({ title: '失去基础自持', cause: [`危机解除前，民生储备再次低于 ${SUPPLY_MONTHS.shortage} 个标准月`, '重新晋级需要储备与当地产出同时恢复'] });
+        } else if (stage > w.stage) {
+            w.stage = stage;
+            events.push({ title: ['着陆', '临时前哨', '基础自持', '区域工业化', '成熟世界', '恒星系中心'][stage], cause: [`月初民生储备 ${supplyMonths.toFixed(1)} 个标准月`, `食物年产/耗 ${foodOutput.toFixed(1)}/${foodDemand.toFixed(1)}，能源年产/耗 ${power.toFixed(1)}/${totalEnergyDemand.toFixed(1)}`, `工业能力 ${w.industry.toFixed(0)}`] });
+        }
     }
     if (planet.primary && system.anomaly === 'civilization') {
         const trustRate = { observe: .1, secret: -.04, contact: .35, exchange: .6, compete: -.8 }[w.contact];

@@ -1,0 +1,94 @@
+{
+  "schema": 1,
+  "provider": "Poly Haven",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "assets": [
+    {
+      "id": "jacaranda_tree",
+      "source": "https://polyhaven.com/a/jacaranda_tree",
+      "kind": "models",
+      "resolution": "2k",
+      "format": "glTF",
+      "files": [
+        {
+          "path": "jacaranda_tree_2k.gltf",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/jacaranda_tree/jacaranda_tree_2k.gltf",
+          "bytes": 9526,
+          "sha256": "5c98732eae5a139f3883eca22766c7a523f37c2629cea1d74fd16e43cbf8a472",
+          "publisher_md5": "b204f429a52213e7bdc110a674738c95"
+        },
+        {
+          "path": "textures/jacaranda_tree_branches_nor_gl_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/jacaranda_tree/jacaranda_tree_branches_nor_gl_2k.jpg",
+          "bytes": 2437750,
+          "sha256": "e4cac77b4f35ad47ba4fcdb9061f91acf3318d9889dd259cb5e6e132b0ab60c7",
+          "publisher_md5": "0b598c975ce1515ea0d51fb0d5696ea3"
+        },
+        {
+          "path": "textures/jacaranda_tree_branches_diff_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/jacaranda_tree/jacaranda_tree_branches_diff_2k.jpg",
+          "bytes": 1483476,
+          "sha256": "0c558fe09ce7e74e211ed181607be323f299724caf131af8605cc91b11335b66",
+          "publisher_md5": "4a8b8f050f4dd43c380b8d7721709cfd"
+        },
+        {
+          "path": "textures/jacaranda_tree_branches_arm_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/jacaranda_tree/jacaranda_tree_branches_arm_2k.jpg",
+          "bytes": 1523257,
+          "sha256": "a39d8291ba54adf1ca42f15abe2f622d0ac59fb13c87087a0fabc755b91dfee8",
+          "publisher_md5": "969af8206d91a37edfefaf65a668470e"
+        },
+        {
+          "path": "textures/jacaranda_tree_trunk_nor_gl_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/jacaranda_tree/jacaranda_tree_trunk_nor_gl_2k.jpg",
+          "bytes": 4050519,
+          "sha256": "bb7b2c4914c139bc61c9ac5e0e1fd1c4b38f781351ead433a1e93dd886c732d6",
+          "publisher_md5": "4c397e335b200ebb47f2af4a36e97de6"
+        },
+        {
+          "path": "textures/jacaranda_tree_trunk_diff_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/jacaranda_tree/jacaranda_tree_trunk_diff_2k.jpg",
+          "bytes": 3397103,
+          "sha256": "d3ab4fd9f3d6237a4e7c3d2b7ac0fde9f34a8d09c3aee443c0a3e1a033ce7d96",
+          "publisher_md5": "313836f3418f75c8a3be7b562d50c2d5"
+        },
+        {
+          "path": "textures/jacaranda_tree_trunk_arm_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/jacaranda_tree/jacaranda_tree_trunk_arm_2k.jpg",
+          "bytes": 3444454,
+          "sha256": "c98dfe0951bcc1fe40ecbf12bf893c3d6bd37fd06c2d450ebc6f9be6239e2b62",
+          "publisher_md5": "aa54b0fddd758972efa6509a41945583"
+        },
+        {
+          "path": "textures/jacaranda_tree_leaves_nor_gl_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/jacaranda_tree/jacaranda_tree_leaves_nor_gl_2k.jpg",
+          "bytes": 2162002,
+          "sha256": "b5515c611ae7faa6245a0f1a056d50905118366e7ebf1aacb9e220160c7b989f",
+          "publisher_md5": "7333d450f7d695069496416db73ca3ce"
+        },
+        {
+          "path": "textures/jacaranda_tree_leaves_diff_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/jacaranda_tree/jacaranda_tree_leaves_diff_2k.jpg",
+          "bytes": 1608661,
+          "sha256": "8915643cdd8b4eb8abb3020bc3a3c2c239daccee0d4adbe3194935439f693d8e",
+          "publisher_md5": "f8df03e04d5d5b9f50d21efc3b1de32f"
+        },
+        {
+          "path": "textures/jacaranda_tree_leaves_arm_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/jacaranda_tree/jacaranda_tree_leaves_arm_2k.jpg",
+          "bytes": 1184148,
+          "sha256": "f3847a854562c8ac49d2d35ac8b08ca4d20c879c0f38bf25d414f777a0afe729",
+          "publisher_md5": "0b344a7c044e51485ad1fe579a56ec26"
+        },
+        {
+          "path": "jacaranda_tree.bin",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/jacaranda_tree/jacaranda_tree.bin",
+          "bytes": 208307808,
+          "sha256": "4310d1e25db8ac63d6d345afc8154a1df7e85b301dfad228be66d85d6c52bbfc",
+          "publisher_md5": "ae25eacd5e67ea2e9bbbaa2854b6ed99"
+        }
+      ]
+    }
+  ]
+}

@@ -1,18 +1,10 @@
 #include "ResidenceTraffic.h"
 #include "Components/InstancedStaticMeshComponent.h"
-#include "Dom/JsonObject.h"
-#include "Misc/FileHelper.h"
-#include "Misc/Paths.h"
 #include "NativeSceneAssets.h"
-#include "Serialization/JsonReader.h"
-#include "Serialization/JsonSerializer.h"
+#include "ResidenceTrafficAsset.h"
 namespace
 {
 constexpr double Radius = 15000, Cap = -3.5, Ground = -240, Margin = 110;
-double N(const TSharedPtr<FJsonObject> &O, const TCHAR *K)
-{
-    return O->GetNumberField(K);
-}
 double Wrap(double X, double Period)
 {
     return FMath::Fmod(FMath::Fmod(X, Period) + Period, Period);
@@ -22,34 +14,31 @@ double Smooth(double X)
     X = FMath::Clamp(X, 0., 1.);
     return X * X * (3 - 2 * X);
 }
-double LineLength(const TSharedPtr<FJsonObject> &Line)
+double LineLength(const FTrafficLine &Line)
 {
-    return Line->GetStringField(TEXT("direction")) == TEXT("ring") ? 2 * PI * Radius : 24000 - Margin * 2;
+    return Line.Ring ? 2 * PI * Radius : 24000 - Margin * 2;
 }
-FVector2D LinePoint(const TSharedPtr<FJsonObject> &Line, double Distance)
+FVector2D LinePoint(const FTrafficLine &Line, double Distance)
 {
-    return Line->GetStringField(TEXT("direction")) == TEXT("ring")
-               ? FVector2D(Wrap(Distance + PI * Radius, 2 * PI * Radius) - PI * Radius, N(Line, TEXT("at")))
-               : FVector2D(N(Line, TEXT("at")), Cap + Margin + Distance);
+    return Line.Ring ? FVector2D(Wrap(Distance + PI * Radius, 2 * PI * Radius) - PI * Radius, Line.At)
+                     : FVector2D(Line.At, Cap + Margin + Distance);
 }
-FVector2D Train(const TSharedPtr<FJsonObject> &Table, double Seconds)
+FVector2D Train(const FTrafficTrain &Table, double Seconds)
 {
-    const double T = Wrap(Seconds, N(Table, TEXT("period")));
-    const auto &Runs = Table->GetArrayField(TEXT("runs"));
-    auto Run = Runs[0]->AsObject();
-    for (const auto &V : Runs)
+    const double T = Wrap(Seconds, Table.Period);
+    if (Table.Runs.IsEmpty())
+        return FVector2D::ZeroVector;
+    const FTrafficRun *Run = &Table.Runs[0];
+    for (const auto &R : Table.Runs)
     {
-        auto R = V->AsObject();
-        if (N(R, TEXT("start")) <= T)
-            Run = R;
+        if (R.Start <= T)
+            Run = &R;
         else
             break;
     }
-    const double Local = T - N(Run, TEXT("start")), From = N(Run, TEXT("from")), To = N(Run, TEXT("to")),
-                 Duration = N(Run, TEXT("duration"));
-    double Distance = From, Lateral = N(Run, TEXT("after"));
-    const FString Kind = Run->GetStringField(TEXT("kind"));
-    if (Kind == TEXT("run"))
+    const double Local = T - Run->Start, From = Run->From, To = Run->To, Duration = Run->Duration;
+    double Distance = From, Lateral = Run->After;
+    if (Run->Kind == 1)
     {
         const double D = FMath::Abs(To - From), Peak = D >= 42 * 42 / 1.1 ? 42 : FMath::Sqrt(D * 1.1),
                      Ramp = Peak / 1.1;
@@ -58,21 +47,21 @@ FVector2D Train(const TSharedPtr<FJsonObject> &Table, double Seconds)
                                                           : .55 * Ramp * Ramp + Peak * (Local - Ramp);
         Distance += FMath::Sign(To - From) * Covered;
     }
-    else if (Kind == TEXT("terminal"))
-        Lateral = FMath::Lerp(N(Run, TEXT("before")), Lateral, Smooth((Local / Duration - .3) / .4));
-    const double Loop = N(Table, TEXT("loop"));
-    return FVector2D(Loop ? Wrap(Distance, Loop) : Distance, Lateral);
+    else if (Run->Kind == 2)
+        Lateral = FMath::Lerp(Run->Before, Lateral, Smooth((Local / Duration - .3) / .4));
+    return FVector2D(Table.Loop ? Wrap(Distance, Table.Loop) : Distance, Lateral);
 }
 } // namespace
-bool FResidenceTraffic::Load()
+void FResidenceTraffic::Initialize(const UResidenceTrafficAsset *Asset,
+                                   const TArray<FTrafficBinding> &Entries)
 {
-    FString Raw;
-    return FFileHelper::LoadFileToString(Raw,
-                                         *(FPaths::ProjectContentDir() / TEXT("SceneData/traffic.json"))) &&
-           FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Raw), Data);
+    Data = Asset;
+    Bindings.Empty();
+    for (const auto &Entry : Entries)
+        Bind(Entry.Group.ToString(), Entry.MotionIndex, Entry.Mesh, Entry.InstanceIndex);
 }
-void FResidenceTraffic::Bind(const FString &Name, int32 MotionIndex,
-                             UInstancedStaticMeshComponent *Mesh, int32 InstanceIndex)
+void FResidenceTraffic::Bind(const FString &Name, int32 MotionIndex, UInstancedStaticMeshComponent *Mesh,
+                             int32 InstanceIndex)
 {
     auto &List = Bindings.FindOrAdd(Name);
     if (List.Num() <= MotionIndex)
@@ -103,11 +92,11 @@ void FResidenceTraffic::Tick(double Seconds)
     if (!Data)
         return;
     int32 TrainIndex = 0;
-    for (const auto &Value : Data->GetArrayField(TEXT("trains")))
+    for (const auto &T : Data->Trains)
     {
-        auto T = Value->AsObject(), Line = T->GetObjectField(TEXT("line"));
-        const auto S = Train(T->GetObjectField(TEXT("table")), Seconds + N(T, TEXT("offset")));
-        const bool Ring = Line->GetStringField(TEXT("direction")) == TEXT("ring");
+        const auto &Line = T.Line;
+        const auto S = Train(T, Seconds + T.Offset);
+        const bool Ring = Line.Ring;
         for (int32 C = 0; C < 4; C++)
         {
             auto P = LinePoint(Line, S.X + (C - 1.5) * 23.2);
@@ -132,40 +121,37 @@ void FResidenceTraffic::Tick(double Seconds)
               FVector(1.9, .2, .2) * Size, Heading);
     };
     int32 FlyerIndex = 0;
-    for (const auto &Value : Data->GetArrayField(TEXT("flyers")))
+    for (const auto &F : Data->Flyers)
     {
-        auto F = Value->AsObject(), Lane = F->GetObjectField(TEXT("lane")),
-             Line = Lane->GetObjectField(TEXT("line"));
-        const bool Ring = Line->GetStringField(TEXT("direction")) == TEXT("ring");
-        const double Length = LineLength(Line),
-                     Fraction = Wrap(Seconds * N(F, TEXT("speed")) / Length + N(F, TEXT("phase")), 1);
-        const bool Forward = Ring ? N(Lane, TEXT("direction")) > 0 : Fraction < .5;
+        const auto &Line = F.Line;
+        const bool Ring = Line.Ring;
+        const double Length = LineLength(Line), Fraction = Wrap(Seconds * F.Speed / Length + F.Phase, 1);
+        const bool Forward = Ring ? F.Direction > 0 : Fraction < .5;
         const double Distance = Ring ? (Forward ? Fraction : 1 - Fraction) * Length
                                      : (Forward ? Fraction * 2 : 2 - Fraction * 2) * Length,
-                     Weave = FMath::Sin(Distance / 650 + N(F, TEXT("weave"))),
-                     Lateral = N(Lane, TEXT("offset")) + Weave * 5;
+                     Weave = FMath::Sin(Distance / 650 + F.Weave), Lateral = F.Offset + Weave * 5;
         auto P = LinePoint(Line, Distance);
         if (Ring)
             P.Y += Lateral;
         else
             P.X += Lateral;
-        Vehicle(FlyerIndex++, P.X, Ground + N(Lane, TEXT("height")) + N(F, TEXT("jitter")) + Weave * 6, P.Y,
-                Ring ? (Forward ? PI / 2 : -PI / 2) : (Forward ? 0 : PI), N(F, TEXT("size")));
+        Vehicle(FlyerIndex++, P.X, Ground + F.Height + F.Jitter + Weave * 6, P.Y,
+                Ring ? (Forward ? PI / 2 : -PI / 2) : (Forward ? 0 : PI), F.Size);
     }
-    for (const auto &Value : Data->GetArrayField(TEXT("routes")))
+    for (const auto &Route : Data->Routes)
     {
-        auto Route = Value->AsObject();
-        const double T = Wrap(Seconds, N(Route, TEXT("period")));
-        const auto &Frames = Route->GetArrayField(TEXT("keyframes"));
+        if (Route.Frames.IsEmpty())
+            continue;
+        const double T = Wrap(Seconds, Route.Period);
+        const auto &Frames = Route.Frames;
         int32 I = 0;
-        while (I + 1 < Frames.Num() && N(Frames[I + 1]->AsObject(), TEXT("time")) <= T)
+        while (I + 1 < Frames.Num() && Frames[I + 1].Time <= T)
             I++;
-        auto A = Frames[I]->AsObject(), B = Frames[FMath::Min(I + 1, Frames.Num() - 1)]->AsObject();
-        const double Start = N(A, TEXT("time")), End = N(B, TEXT("time")),
-                     E = Smooth(End > Start ? (T - Start) / (End - Start) : 0);
-        const auto L = [&](const TCHAR *K) { return FMath::Lerp(N(A, K), N(B, K), E); };
-        Vehicle(FlyerIndex++, L(TEXT("arc")), L(TEXT("height")) + .4, L(TEXT("axial")), L(TEXT("heading")),
-                1.1);
+        const auto &A = Frames[I];
+        const auto &B = Frames[FMath::Min(I + 1, Frames.Num() - 1)];
+        const double E = Smooth(B.Time > A.Time ? (T - A.Time) / (B.Time - A.Time) : 0);
+        Vehicle(FlyerIndex++, FMath::Lerp(A.Arc, B.Arc, E), FMath::Lerp(A.Height, B.Height, E) + .4,
+                FMath::Lerp(A.Axial, B.Axial, E), FMath::Lerp(A.Heading, B.Heading, E), 1.1);
     }
     // UpdateInstanceTransform records deltas in PrimitiveInstanceDataManager (UE 5.8).
     // End-of-frame instance updates upload these without replacing the scene proxy.

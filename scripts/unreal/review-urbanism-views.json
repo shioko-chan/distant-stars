@@ -1,0 +1,22 @@
+[
+  [
+    "Cinema_ParkNear",
+    "近景 · 公园地形、树冠与岸线",
+    "01-park-near-comparison"
+  ],
+  [
+    "Cinema_UrbanMid",
+    "中景 · 连续街道与沿街街区",
+    "02-urban-mid-comparison"
+  ],
+  [
+    "Cinema_Habitat",
+    "远景 · 城市整体与农业绿带",
+    "03-habitat-far-comparison"
+  ],
+  [
+    "Cinema_City",
+    "窗边 · 保留镜头中的城市层次",
+    "04-window-city-comparison"
+  ]
+]

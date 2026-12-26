@@ -1,13 +1,12 @@
 import { AudioSettings, type AudioSettingsControl } from './AudioSettings';
 import { useEffect, useRef, useState } from 'react';
-import { createResidence } from '../presentation/native/residence';
-import type { BridgeMotionPhase } from '../presentation/bridgeMotion';
+import { createResidence, type ArrivalPhase } from '../presentation/native/residence';
 const HABITAT_RADIUS_M = 15000, HABITAT_ROTATION_PERIOD = 2 * Math.PI / Math.sqrt(9.80665 / HABITAT_RADIUS_M);
 import { MusicControl } from './MusicControl';
 import type { ThemeMusicControl } from './useThemeMusic';
 import './bridgeIntro.css';
 
-const phaseLabels: Record<BridgeMotionPhase, string> = {
+const phaseLabels: Record<ArrivalPhase, string> = {
     approaching: '走向窗边书桌', seating: '在窗前落座', companion: '猫咪来陪你看星星', complete: '星图已就绪',
 };
 
@@ -24,15 +23,16 @@ export function BridgeIntro({ active, audioSettings, music, simulationReady, sim
     const runtime = useRef<ReturnType<typeof createResidence> | undefined>(undefined);
     const complete = useRef(onEnter); complete.current = onEnter;
     const [ready, setReady] = useState(false), [error, setError] = useState('');
+    const [mouseLook, setMouseLook] = useState(false);
     const [attempt, setAttempt] = useState(0), [departing, setDeparting] = useState(false);
-    const [phase, setPhase] = useState<BridgeMotionPhase>('approaching');
-    const [progress, setProgress] = useState({ loaded: 0, total: 0 });
+    const [phase, setPhase] = useState<ArrivalPhase>('approaching');
     useEffect(() => {
-        setReady(false); setError(''); setDeparting(false); setProgress({ loaded: 0, total: 0 });
+        setReady(false); setError(''); setDeparting(false);
         try {
             runtime.current = createResidence(host.current!, {
                 onReady: () => setReady(true),
                 onError: message => setError(message),
+                onMouseLook: setMouseLook,
                 onPhase: setPhase,
                 onComplete: () => complete.current(),
             });
@@ -43,7 +43,7 @@ export function BridgeIntro({ active, audioSettings, music, simulationReady, sim
     }, [attempt]);
     useEffect(() => {
         runtime.current?.setActive(active);
-        if (active) { setDeparting(false); setPhase('approaching'); }
+        if (active) { setReady(false); setError(''); setDeparting(false); setPhase('approaching'); }
     }, [active, attempt]);
     const start = () => {
         if (!ready || !simulationReady || error || simulationError || departing) return;
@@ -55,18 +55,18 @@ export function BridgeIntro({ active, audioSettings, music, simulationReady, sim
         <div className="intro-vignette" aria-hidden="true"/>
         <header className="intro-masthead">
             <div className="intro-wordmark"><span aria-hidden="true">✧</span><b>DISTANT STARS</b></div>
-            <div className="intro-audio"><MusicControl control={music}/>{departing && !error && <button className="skip-arrival" onClick={onEnter}>跳过过场 ↗</button>}<AudioSettings settings={audioSettings}/></div>
+            <div className="intro-audio"><MusicControl control={music}/>{departing && !error && <button className="skip-arrival" onClick={() => runtime.current?.skip()}>跳过过场 ↗</button>}<AudioSettings settings={audioSettings}/></div>
         </header>
         <div className="intro-entry" aria-hidden={departing && !error}>
             <div className="residence-title"><span><i/> EARTH ORBIT / AURORA</span><h1>曙光城<span>顶层居所</span></h1><p>万家灯火之上，遥望我们的蓝色家园。</p><div className="habitat-status" aria-label="旋转居住带参数"><span>旋转居住带</span><span>对地定向</span><span>半径 {HABITAT_RADIUS_M / 1000} km</span><span>1.00 g</span><span>{(HABITAT_ROTATION_PERIOD / 60).toFixed(2)} 分钟 / 圈</span></div></div>
             {(error || simulationError) ? <div className="intro-error" role="alert"><p>{error || simulationError}</p><button onClick={() => error ? setAttempt(value => value + 1) : onNewGame()}>{error ? '重新进入起居室' : '开始新纪元'}</button></div> : <>
                 <button className="begin-voyage" disabled={!canStart || departing} onClick={start} tabIndex={departing ? -1 : 0}>
-                    <span className="begin-symbol" aria-hidden="true">↗</span><span>{canStart ? '开始' : '正在准备房间'}<small>{canStart ? 'EXPLORE THE STARS' : ready ? '正在连接模拟核心' : progress.total ? `载入资源 ${progress.loaded} / ${progress.total}` : 'PREPARING YOUR ROOM'}</small></span><span className="begin-arrow" aria-hidden="true">⟶</span>
+                    <span className="begin-symbol" aria-hidden="true">↗</span><span>{canStart ? '开始' : '正在准备房间'}<small>{canStart ? 'EXPLORE THE STARS' : ready ? '正在连接模拟核心' : 'PREPARING YOUR ROOM'}</small></span><span className="begin-arrow" aria-hidden="true">⟶</span>
                 </button>
             </>}
         </div>
         {departing && !error && <div className="arrival-caption" role="status"><span className="status-light"/>{phaseLabels[phase]}<small>A WINDOW TO THE STARS</small></div>}
         {!departing && !canStart && !error && !simulationError && <span className="intro-loading-status" role="status">{ready ? '正在连接模拟核心' : '正在加载顶层居所'}</span>}
-        <footer className="intro-footer"><span>AURORA <i/> HOME ABOVE THE CITY</span><span className="residence-controls">点击地面移动 · 拖动环顾<span> · WASD / ↑↓←→</span></span><a href="/models/credits.html" target="_blank" rel="noreferrer">模型鸣谢 ↗</a></footer>
+        <footer className="intro-footer"><span>AURORA <i/> HOME ABOVE THE CITY</span><span className="residence-controls">{mouseLook ? '鼠标环顾 · Esc 操作界面' : '点击场景进入自由行走'}<span> · WASD / ↑↓←→ 移动</span></span><a href="/models/credits.html" target="_blank" rel="noreferrer">模型鸣谢 ↗</a></footer>
     </main>;
 }

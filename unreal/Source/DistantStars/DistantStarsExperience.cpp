@@ -1,107 +1,41 @@
 #include "DistantStarsExperience.h"
-#include "Camera/CameraActor.h"
-#include "Camera/CameraComponent.h"
-#include "Components/DirectionalLightComponent.h"
-#include "Components/RectLightComponent.h"
-#include "Components/SkyLightComponent.h"
+#include "Async/Async.h"
 #include "Dom/JsonObject.h"
-#include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
-#include "Engine/RectLight.h"
-#include "Engine/SkyLight.h"
-#include "Engine/TextureCube.h"
+#include "Engine/Level.h"
+#include "Engine/LevelStreamingDynamic.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerInput.h"
 #include "GenericPlatform/GenericPlatformHttp.h"
+#include "HAL/IConsoleManager.h"
 #include "HttpServerModule.h"
 #include "HttpServerRequest.h"
 #include "HttpServerResponse.h"
 #include "IHttpRouter.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
-#include "NativeRenderer.h"
-#include "NativeSceneAssets.h"
+#include "NativeScene.h"
 #include "SWebBrowser.h"
+#include "SceneCatalog.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "UnrealClient.h"
 #include "WebBrowserModule.h"
-#include "HAL/IConsoleManager.h"
 
 void UDistantStarsInterface::Submit(const FString &Message)
 {
     if (Experience.IsValid())
         Experience->Submit(Message);
 }
-
-ADistantStarsExperience::ADistantStarsExperience()
-{
-    PrimaryActorTick.bCanEverTick = true;
-    Renderer = CreateDefaultSubobject<UNativeRenderer>(TEXT("NativeRenderer"));
-    SetRootComponent(Renderer);
-}
-
 void ADistantStarsExperience::BeginPlay()
 {
     Super::BeginPlay();
-    Camera = GetWorld()->SpawnActor<ACameraActor>();
-    Camera->SetActorLocation(FVector(-800, 0, 300));
-    Camera->SetActorRotation(FRotator(-15, 0, 0));
-    Camera->GetCameraComponent()->SetFieldOfView(52);
-    Camera->GetCameraComponent()->bConstrainAspectRatio = false;
-    if (APlayerController *Controller = GetWorld()->GetFirstPlayerController())
-    {
-        Controller->SetViewTarget(Camera);
-        Controller->bShowMouseCursor = true;
-        Controller->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false));
-    }
-    Sun = GetWorld()->SpawnActor<ADirectionalLight>();
-    Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
-    Sun->SetActorRotation(FRotator(-24, -48, 0));
-    Sun->GetLightComponent()->SetIntensity(3.0f);
-    auto SunComponent = Cast<UDirectionalLightComponent>(Sun->GetLightComponent());
-    SunComponent->SetAtmosphereSunLight(true);
-    SunComponent->bPerPixelAtmosphereTransmittance = true;
-    Sky = GetWorld()->SpawnActor<ASkyLight>();
-    Sky->GetLightComponent()->SetMobility(EComponentMobility::Movable);
-    Sky->GetLightComponent()->SourceType = SLS_SpecifiedCubemap;
-    Sky->GetLightComponent()->SetCubemap(
-        LoadObject<UTextureCube>(nullptr, TEXT("/Engine/MapTemplates/Sky/DaylightAmbientCubemap")));
-    Sky->GetLightComponent()->SetIntensity(.45f);
-    Sky->GetLightComponent()->bLowerHemisphereIsBlack = false;
-    Camera->GetCameraComponent()->PostProcessSettings.bOverride_AutoExposureMethod = true;
-    Camera->GetCameraComponent()->PostProcessSettings.AutoExposureMethod = EAutoExposureMethod::AEM_Manual;
-    Camera->GetCameraComponent()->PostProcessSettings.bOverride_AutoExposureBias = true;
-    Camera->GetCameraComponent()->PostProcessSettings.AutoExposureBias = 0;
-    Camera->GetCameraComponent()->PostProcessSettings.bOverride_AutoExposureApplyPhysicalCameraExposure =
-        true;
-    Camera->GetCameraComponent()->PostProcessSettings.AutoExposureApplyPhysicalCameraExposure = false;
-    auto &Post = Camera->GetCameraComponent()->PostProcessSettings;
-    Post.bOverride_BloomIntensity = true;
-    Post.BloomIntensity = .25f;
-    Post.bOverride_AmbientOcclusionIntensity = true;
-    Post.AmbientOcclusionIntensity = .65f;
-    for (const FVector Position : {FVector(-3, 4.5, -3), FVector(3, 4.5, 2)})
-    {
-        auto Lamp = GetWorld()->SpawnActor<ARectLight>();
-        auto Light = Cast<URectLightComponent>(Lamp->GetLightComponent());
-        Light->SetMobility(EComponentMobility::Movable);
-        Lamp->SetActorLocation(DistantStars::ToNative(Position));
-        Lamp->SetActorRotation(FRotator(-78, 0, 0));
-        Light->SetIntensityUnits(ELightUnits::Lumens);
-        Light->SetIntensity(ResidenceLights.IsEmpty() ? 600 : 350);
-        Light->SetSourceWidth(250);
-        Light->SetSourceHeight(150);
-        Light->SetAttenuationRadius(1100);
-        Light->SetLightColor(FLinearColor(1, .82, .61));
-        // One soft key supplies contact shadows; the other panel is inexpensive fill.
-        Light->SetCastShadows(ResidenceLights.IsEmpty());
-        ResidenceLights.Add(Lamp);
-    }
+    Catalog = LoadObject<USceneCatalog>(nullptr, TEXT("/Game/Scenes/Catalog"));
     OpenInterface();
+    CaptureMouse(false);
 }
-
 void ADistantStarsExperience::OpenInterface()
 {
     const FString WebRoot = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Web"));
@@ -121,7 +55,20 @@ void ADistantStarsExperience::OpenInterface()
         return;
     }
     RequestHandler = Router->RegisterRequestPreprocessor(FHttpRequestHandler::CreateLambda(
-        [WebRoot](const FHttpServerRequest &Request, const FHttpResultCallback &Complete) {
+        [WebRoot, Weak = TWeakObjectPtr<ADistantStarsExperience>(this)](const FHttpServerRequest &Request,
+                                                                        const FHttpResultCallback &Complete) {
+            if (Request.Verb == EHttpServerRequestVerbs::VERB_POST &&
+                Request.RelativePath.GetPath() == TEXT("/native/geometry"))
+            {
+                AsyncTask(ENamedThreads::GameThread, [Weak, Body = Request.Body, Complete]() {
+                    FString Error;
+                    const int32 Status = Weak.IsValid() ? Weak->ReceiveGeometry(Body, Error) : 409;
+                    auto Response = FHttpServerResponse::Create(Error, TEXT("text/plain"));
+                    Response->Code = static_cast<EHttpServerResponseCodes>(Status);
+                    Complete(MoveTemp(Response));
+                });
+                return true;
+            }
             if (Request.Verb != EHttpServerRequestVerbs::VERB_GET)
             {
                 auto Response =
@@ -162,7 +109,8 @@ void ADistantStarsExperience::OpenInterface()
         }));
     FHttpServerModule::Get().StartAllListeners();
     IWebBrowserModule::Get();
-    if(auto* GPU=IConsoleManager::Get().FindConsoleVariable(TEXT("r.CEFGPUAcceleration")))GPU->Set(0,ECVF_SetByCode);
+    if (auto *GPU = IConsoleManager::Get().FindConsoleVariable(TEXT("r.CEFGPUAcceleration")))
+        GPU->Set(0, ECVF_SetByCode);
     SAssignNew(Browser, SWebBrowser)
         .InitialURL(TEXT("about:blank"))
         .SupportsTransparency(true)
@@ -181,98 +129,196 @@ void ADistantStarsExperience::OpenInterface()
     Browser->LoadURL(TEXT("http://127.0.0.1:18766/"));
 }
 
+void ADistantStarsExperience::CaptureMouse(bool bCapture)
+{
+    auto Player = GetWorld()->GetFirstPlayerController();
+    if (!Player || !Browser)
+        return;
+    if (Player->PlayerInput)
+        Player->PlayerInput->FlushPressedKeys();
+    Player->bShowMouseCursor = !bCapture;
+    Browser->SetVisibility(bCapture ? EVisibility::HitTestInvisible : EVisibility::Visible);
+    if (bCapture)
+        Player->SetInputMode(FInputModeGameOnly());
+    else
+        Player->SetInputMode(FInputModeGameAndUI()
+                                 .SetWidgetToFocus(Browser)
+                                 .SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock)
+                                 .SetHideCursorDuringCapture(false));
+}
+void ADistantStarsExperience::UnloadScene()
+{
+    if (Scene)
+    {
+        Scene->Deactivate();
+        Scene->OnPlayerAction.Clear();
+        Scene->OnMouseCapture.Clear();
+        Scene = nullptr;
+    }
+    if (Level)
+    {
+        Level->OnLevelShown.RemoveAll(this);
+        Level->SetShouldBeVisible(false);
+        Level->SetShouldBeLoaded(false);
+        Level->SetIsRequestingUnloadAndRemoval(true);
+        Level = nullptr;
+    }
+    CaptureMouse(false);
+}
+void ADistantStarsExperience::EnterScene(FName Id)
+{
+    const auto *Entry = Catalog ? Catalog->Levels.Find(Id) : nullptr;
+    if (!Entry)
+    {
+        auto Event = MakeShared<FJsonObject>();
+        Event->SetStringField(TEXT("type"), TEXT("error"));
+        Event->SetStringField(TEXT("message"),
+                              TEXT("Scene is absent from /Game/Scenes/Catalog: ") + Id.ToString());
+        SendEvent(Event);
+        return;
+    }
+    UnloadScene();
+    SceneId = Id;
+    ++Generation;
+    bool bSuccess = false;
+    Level = ULevelStreamingDynamic::LoadLevelInstanceBySoftObjectPtr(
+        GetWorld(), *Entry, FVector::ZeroVector, FRotator::ZeroRotator, bSuccess,
+        FString::Printf(TEXT("Scene_%u"), Generation));
+    if (bSuccess && Level)
+        Level->OnLevelShown.AddDynamic(this, &ADistantStarsExperience::SceneShown);
+    else
+    {
+        auto Event = MakeShared<FJsonObject>();
+        Event->SetStringField(TEXT("type"), TEXT("error"));
+        Event->SetStringField(TEXT("message"), TEXT("Unable to stream scene: ") + Id.ToString());
+        SendEvent(Event);
+    }
+}
+void ADistantStarsExperience::SceneShown()
+{
+    if (!Level || !Level->GetLoadedLevel())
+        return;
+    for (auto Actor : Level->GetLoadedLevel()->Actors)
+        if (auto Candidate = Cast<ANativeScene>(Actor))
+        {
+            Scene = Candidate;
+            break;
+        }
+    if (!Scene)
+    {
+        auto Event = MakeShared<FJsonObject>();
+        Event->SetStringField(TEXT("type"), TEXT("error"));
+        Event->SetStringField(TEXT("message"), TEXT("Authored level needs a NativeScene actor"));
+        SendEvent(Event);
+        return;
+    }
+    Scene->OnMouseCapture.AddUObject(this, &ADistantStarsExperience::CaptureMouse);
+    Scene->OnPlayerAction.AddLambda([this](FName Action, const TSharedPtr<FJsonObject> &Data) {
+        Data->SetStringField(TEXT("type"), TEXT("player-action"));
+        Data->SetStringField(TEXT("action"), Action.ToString());
+        Data->SetStringField(TEXT("scene"), SceneId.ToString());
+        SendEvent(Data.ToSharedRef());
+    });
+    auto Player = GetWorld()->GetFirstPlayerController();
+    if (!Player)
+        return;
+    Scene->Activate(Player);
+    auto Event = MakeShared<FJsonObject>();
+    Event->SetStringField(TEXT("type"), TEXT("scene-ready"));
+    Event->SetStringField(TEXT("scene"), SceneId.ToString());
+    Event->SetNumberField(TEXT("generation"), Generation);
+    SendEvent(Event);
+}
 void ADistantStarsExperience::Submit(const FString &Message)
 {
     TSharedPtr<FJsonObject> Payload;
-    if (Message.Len() > 16000000 ||
+    if (Message.Len() > 1000000 ||
         !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Message), Payload) || !Payload)
-    {
-        UE_LOG(LogTemp, Warning, TEXT("DistantStars: invalid renderer message"));
         return;
-    }
     FString Type;
     if (!Payload->TryGetStringField(TEXT("type"), Type))
         return;
     if (Type == TEXT("hello"))
     {
         auto Event = MakeShared<FJsonObject>();
-        Event->SetStringField(TEXT("type"), TEXT("ready"));
-        Event->SetNumberField(TEXT("version"), 1);
-        SendEvent(Event);
-    }
-    else if (Type == TEXT("scene"))
-    {
-        FString Error;
-        auto Event = MakeShared<FJsonObject>();
-        if (Renderer->SetScene(Payload, Error))
-        {
-            const bool bResidence = Renderer->Mode == TEXT("residence");
-            Sky->GetLightComponent()->SetIntensity(bResidence ? .45f : 1.2f);
-            Sun->SetActorRotation(bResidence ? FRotator(-24, -48, 0) : FRotator(-32, -25, 0));
-            for (auto Lamp : ResidenceLights)
-                Lamp->GetLightComponent()->SetVisibility(bResidence);
-            Event->SetStringField(TEXT("type"), TEXT("scene-ready"));
-            Event->SetStringField(TEXT("mode"), Renderer->Mode);
-            UE_LOG(LogTemp, Display, TEXT("DistantStars: native scene ready: %s"), *Renderer->Mode);
-        }
-        else
+        Event->SetNumberField(TEXT("version"), 2);
+        if (Payload->GetNumberField(TEXT("version")) != 2)
         {
             Event->SetStringField(TEXT("type"), TEXT("error"));
-            Event->SetStringField(TEXT("message"), Error);
+            Event->SetStringField(TEXT("message"), TEXT("界面与客户端版本不一致，请重新构建界面与客户端。"));
         }
+        else
+            Event->SetStringField(TEXT("type"), TEXT("ready"));
         SendEvent(Event);
+        return;
+    }
+    if (Type == TEXT("enter-scene"))
+    {
+        EnterScene(FName(*Payload->GetStringField(TEXT("scene"))));
+        return;
     }
 #if WITH_DEV_AUTOMATION_TESTS
-    else if (Type == TEXT("capture"))
+    if (Type == TEXT("capture"))
+    {
         FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots/Native.png"),
                                               true, false);
-#endif
-    else if (Type == TEXT("motion"))
-        Payload->TryGetBoolField(TEXT("enabled"), bMotionEnabled);
-    else if (Type == TEXT("cat"))
-        Renderer->UpdateCat(Payload);
-    else if (Type == TEXT("objects") || Type == TEXT("replace-objects"))
-        Renderer->UpdateObjects(Payload, Type == TEXT("replace-objects"));
-    else if (Type == TEXT("camera"))
-    {
-        const auto ReadVector = [&Payload](const TCHAR *Key) {
-            const auto &A = Payload->GetArrayField(Key);
-            return FVector(A[0]->AsNumber(), A[1]->AsNumber(), A[2]->AsNumber());
-        };
-        const FVector Position = DistantStars::ToNative(ReadVector(TEXT("position")), Renderer->Units);
-        const FVector Target = DistantStars::ToNative(ReadVector(TEXT("target")), Renderer->Units);
-        Camera->SetActorLocationAndRotation(Position, (Target - Position).Rotation());
-        const double Aspect =
-            Payload->GetNumberField(TEXT("width")) / FMath::Max(1.0, Payload->GetNumberField(TEXT("height")));
-        const double VerticalFov = Payload->GetNumberField(TEXT("fov"));
-        Camera->GetCameraComponent()->SetFieldOfView(FMath::RadiansToDegrees(
-            2 * FMath::Atan(FMath::Tan(FMath::DegreesToRadians(VerticalFov * .5)) * Aspect)));
+        return;
     }
+#endif
+    if (!Scene)
+        return;
+    FString Target;
+    if (Payload->TryGetStringField(TEXT("scene"), Target) && Target != SceneId.ToString())
+        return;
+    double Epoch;
+    if (Payload->TryGetNumberField(TEXT("generation"), Epoch) && Epoch != Generation)
+        return;
+    Scene->HandleMessage(Payload);
 }
-
+int32 ADistantStarsExperience::ReceiveGeometry(const TArray<uint8> &Bytes, FString &Error)
+{
+    if (Bytes.Num() < 16 || Bytes.Num() > 64 * 1024 * 1024)
+    {
+        Error = TEXT("Invalid geometry packet size");
+        return 400;
+    }
+    uint32 Header[4];
+    FMemory::Memcpy(Header, Bytes.GetData(), 16);
+    const uint64 Start = Align(uint64(16) + Header[2], uint64(4));
+    if (Header[0] != 0x31475344 || Header[1] != 1 || Header[2] > 1024 * 1024 ||
+        Start + Header[3] != uint64(Bytes.Num()))
+    {
+        Error = TEXT("Invalid DSG1 header");
+        return 400;
+    }
+    FUTF8ToTCHAR Text(reinterpret_cast<const ANSICHAR *>(Bytes.GetData() + 16), Header[2]);
+    TSharedPtr<FJsonObject> Metadata;
+    if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(FString(Text.Length(), Text.Get())),
+                                      Metadata) ||
+        !Metadata)
+    {
+        Error = TEXT("Invalid geometry metadata");
+        return 400;
+    }
+    double Epoch = 0;
+    if (!Scene || !Metadata->TryGetNumberField(TEXT("generation"), Epoch) || Epoch != Generation)
+        return 409;
+    return Scene->ApplyGeometry(Metadata, MakeArrayView(Bytes.GetData() + Start, int32(Header[3])), Error)
+               ? 200
+               : 400;
+}
 void ADistantStarsExperience::SendEvent(const TSharedRef<FJsonObject> &Event)
 {
     if (!Browser)
         return;
     FString Json;
     FJsonSerializer::Serialize(Event, TJsonWriterFactory<>::Create(&Json));
-    Browser->ExecuteJavascript(TEXT("window.dispatchEvent(new "
-                                    "CustomEvent('distant-stars-native',{detail:") +
+    Browser->ExecuteJavascript(TEXT("window.dispatchEvent(new CustomEvent('distant-stars-native',{detail:") +
                                Json + TEXT("}));"));
 }
-
-void ADistantStarsExperience::Tick(float DeltaSeconds)
-{
-    Super::Tick(DeltaSeconds);
-    if (bMotionEnabled)
-    {
-        ResidenceSeconds += DeltaSeconds;
-        Renderer->UpdateResidence(ResidenceSeconds);
-    }
-}
-
 void ADistantStarsExperience::EndPlay(const EEndPlayReason::Type Reason)
 {
+    UnloadScene();
     if (Browser)
     {
         Browser->UnbindUObject(TEXT("distantstars"), Interface, true);

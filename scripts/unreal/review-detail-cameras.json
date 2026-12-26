@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "coordinateSystem": "right-handed-y-up-metres",
+  "width": 1920,
+  "height": 1080,
+  "verticalFov": true,
+  "seconds": 0,
+  "screenPercentage": 67,
+  "warmupFrames": 300,
+  "captureFrames": 900,
+  "sampleStart": 300,
+  "sampleFrames": 600,
+  "cameras": [
+    {
+      "name": "Review_FacadeFrames",
+      "position": [
+        -118.62512077455148,
+        -100.79901337533056,
+        15.943667984012889
+      ],
+      "target": [
+        -118.62512077455148,
+        -100.79901337533056,
+        17.34366798401289
+      ],
+      "fov": 65
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "provider": "Poly Haven",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "assets": [
+    {
+      "id": "planter_box_01",
+      "source": "https://polyhaven.com/a/planter_box_01",
+      "kind": "models",
+      "resolution": "2k",
+      "format": "glTF",
+      "files": [
+        {
+          "path": "planter_box_01_2k.gltf",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/planter_box_01/planter_box_01_2k.gltf",
+          "bytes": 2787,
+          "sha256": "949c6988e3a69f002f714c2055ecdd80c4103daff745cda3242ca0e43db06e76",
+          "publisher_md5": "eefd4c952e67a2ea290f0f3fec67af9c"
+        },
+        {
+          "path": "textures/planter_box_01_diff_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/planter_box_01/planter_box_01_diff_2k.jpg",
+          "bytes": 2351123,
+          "sha256": "2b3e15dc8759344a6ab8757e0ef72bc3dbad4c6273d090b006c0caa00f0400d9",
+          "publisher_md5": "09d452dd404ee124d840bb056ea5cc46"
+        },
+        {
+          "path": "planter_box_01.bin",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/planter_box_01/planter_box_01.bin",
+          "bytes": 250580,
+          "sha256": "cc97bc9ee05a90c78e27ca575a83eba86955e863dea8a12826f6ff02c2c11db3",
+          "publisher_md5": "644c9dedd7c8b090a10fa2be597d36bb"
+        },
+        {
+          "path": "textures/planter_box_01_arm_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/planter_box_01/planter_box_01_arm_2k.jpg",
+          "bytes": 2612579,
+          "sha256": "58763cec7101451530347be30113574c64f5044b695da9e6bacb6318150bba00",
+          "publisher_md5": "57b96c89777b609598f339f857198fba"
+        },
+        {
+          "path": "textures/planter_box_01_nor_gl_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/planter_box_01/planter_box_01_nor_gl_2k.jpg",
+          "bytes": 2773444,
+          "sha256": "b70b7c4a7c125239819e987becda1659db4a20207d3120746817a2ca897184bf",
+          "publisher_md5": "5c47dfb2effccc6cb8e543c1965f0b9c"
+        }
+      ]
+    }
+  ]
+}

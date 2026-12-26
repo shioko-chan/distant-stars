@@ -4,7 +4,7 @@ import react from "@vitejs/plugin-react";
 export default defineConfig({
   plugins: [react()],
   server: {
-    watch: { ignored: ["**/.unreal-engine/**", "**/asset-sources/**", "**/unreal/**"] }
+    watch: { ignored: ["**/asset-sources/**", "**/unreal/**"] }
   },
   build: {
     outDir: "unreal/Content/Web",

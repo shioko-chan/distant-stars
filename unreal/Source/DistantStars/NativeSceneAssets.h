@@ -2,10 +2,6 @@
 
 #include "CoreMinimal.h"
 
-class AActor;
-class FResidenceTraffic;
-class USceneComponent;
-
 namespace DistantStars
 {
 // Existing simulation coordinates are right-handed, Y-up metres. Unreal is Z-up
@@ -27,5 +23,4 @@ inline double OrbitalDisplayUnits(const FVector &PositionKm, double RadiusKm, bo
         return 2 * MaxDistanceCm / FMath::Max(1.0, RadiusKm);
     return FMath::Min(CmPerKm, MaxDistanceCm / FMath::Max(1.0, PositionKm.Size()));
 }
-bool LoadResidence(AActor *Owner, USceneComponent *Parent, FResidenceTraffic &Traffic, FString &Error);
 } // namespace DistantStars

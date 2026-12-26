@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "provider": "Poly Haven",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "assets": [
+    {
+      "id": "rectangular_facade_tiles",
+      "source": "https://polyhaven.com/a/rectangular_facade_tiles",
+      "kind": "textures",
+      "resolution": "4k",
+      "format": "png",
+      "files": [
+        {
+          "path": "rectangular_facade_tiles_diff_4k.png",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/4k/rectangular_facade_tiles/rectangular_facade_tiles_diff_4k.png",
+          "bytes": 76886359,
+          "sha256": "009a3c5d5202bbf02b1f6db5d76db3f81be8227e297f858f7aa1045e4c2b0243",
+          "publisher_md5": "66ed11d10bcc48efffd8078823ba80de"
+        },
+        {
+          "path": "rectangular_facade_tiles_nor_gl_4k.png",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/4k/rectangular_facade_tiles/rectangular_facade_tiles_nor_gl_4k.png",
+          "bytes": 104756293,
+          "sha256": "114a18a79382a412f927a7d7c9642fce97839e5b34cbf2d32dfd5454235bbd9f",
+          "publisher_md5": "4b56cda6db900bca882b3340f7391314"
+        },
+        {
+          "path": "rectangular_facade_tiles_rough_4k.png",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/4k/rectangular_facade_tiles/rectangular_facade_tiles_rough_4k.png",
+          "bytes": 24844089,
+          "sha256": "b1529edeb7cb0027f07b2760f236a04c5a6231674aa14dcfa13046f7479c7a1e",
+          "publisher_md5": "1a080cebe6d7ce69e23fdd88eea04072"
+        },
+        {
+          "path": "rectangular_facade_tiles_ao_4k.png",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/4k/rectangular_facade_tiles/rectangular_facade_tiles_ao_4k.png",
+          "bytes": 22336979,
+          "sha256": "188e4ff661e5d4f69eabbbd0f1ebfd91e60967aed82dbbe534b11791e1f3a341",
+          "publisher_md5": "6b8ee1993ff051435c6fe8cd5a1a2dad"
+        },
+        {
+          "path": "rectangular_facade_tiles_disp_4k.png",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/4k/rectangular_facade_tiles/rectangular_facade_tiles_disp_4k.png",
+          "bytes": 14805898,
+          "sha256": "6e6afffa4a1e6e83c3e46bc9c4351a6804225dc767faa95d64b2bc2c3c2354e6",
+          "publisher_md5": "1027ab9abadfb693b8248e4d43c97dfc"
+        }
+      ]
+    }
+  ]
+}

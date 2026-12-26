@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "coordinateSystem": "right-handed-y-up-metres",
+  "width": 1920,
+  "height": 1080,
+  "verticalFov": true,
+  "seconds": 0,
+  "screenPercentage": 67,
+  "warmupFrames": 300,
+  "captureFrames": 900,
+  "sampleStart": 300,
+  "sampleFrames": 600,
+  "cameras": [
+    {
+      "name": "Orbit_EarthNight",
+      "position": [
+        0,
+        40000,
+        -30000
+      ],
+      "target": [
+        0,
+        14998.4,
+        -25445351.8
+      ],
+      "fov": 36
+    },
+    {
+      "name": "Orbit_Sun",
+      "position": [
+        0,
+        40000,
+        -30000
+      ],
+      "target": [
+        49002096413.6,
+        33340580638.8,
+        -134657598754.0
+      ],
+      "fov": 25
+    },
+    {
+      "name": "Orbit_SunFiltered",
+      "position": [
+        0,
+        40000,
+        -30000
+      ],
+      "target": [
+        49002096413.6,
+        33340580638.8,
+        -134657598754.0
+      ],
+      "fov": 2,
+      "exposureEV": 31.5
+    }
+  ]
+}

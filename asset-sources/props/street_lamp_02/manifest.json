@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "provider": "Poly Haven",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "assets": [
+    {
+      "id": "street_lamp_02",
+      "source": "https://polyhaven.com/a/street_lamp_02",
+      "kind": "models",
+      "resolution": "2k",
+      "format": "glTF",
+      "files": [
+        {
+          "path": "street_lamp_02_2k.gltf",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/street_lamp_02/street_lamp_02_2k.gltf",
+          "bytes": 6429,
+          "sha256": "a1a3aa9706f7f4557067dc1108346881dc59aafc2ca230080a4e0f02ea816f41",
+          "publisher_md5": "95eb967639b4ffc2746f72fce7f16a27"
+        },
+        {
+          "path": "textures/street_lamp_02_diff_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/street_lamp_02/street_lamp_02_diff_2k.jpg",
+          "bytes": 963167,
+          "sha256": "dd54e9137ad8a0849421b8f42e523e787513905394e05bbc93db7c814dfdce42",
+          "publisher_md5": "d00366ed54812e700f14022036de5d30"
+        },
+        {
+          "path": "textures/street_lamp_02_nor_gl_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/street_lamp_02/street_lamp_02_nor_gl_2k.jpg",
+          "bytes": 1426100,
+          "sha256": "f38bc083bfa26c93b0395fcfc62fb8963f057a24c710199a1893c34fd7426f03",
+          "publisher_md5": "873f5e78389709e9a4674b6ce7a17d7d"
+        },
+        {
+          "path": "textures/street_lamp_02_arm_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/street_lamp_02/street_lamp_02_arm_2k.jpg",
+          "bytes": 2198645,
+          "sha256": "973fb199377471cc14d8e2182aa22f163af5b98d3ca2913bddc4b1a0e5580d0f",
+          "publisher_md5": "1b56d651674f6d18cb0ebae0b39ece25"
+        },
+        {
+          "path": "street_lamp_02.bin",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/street_lamp_02/street_lamp_02.bin",
+          "bytes": 530092,
+          "sha256": "e544c04855dcf728ff2724f691f6784690b8ba3ac323a9a332e56b271ffe1d7c",
+          "publisher_md5": "5c89269a65d65cdb33d018012f003ef7"
+        }
+      ]
+    }
+  ]
+}

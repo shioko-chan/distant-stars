@@ -1,44 +1,50 @@
 #pragma once
 #include "Components/SceneComponent.h"
 #include "CoreMinimal.h"
-#include "ResidenceTraffic.h"
 #include "NativeRenderer.generated.h"
 class FJsonObject;
-class USkeletalMeshComponent;
-class UAnimSequence;
 class UProceduralMeshComponent;
 class UTexture2D;
+class UInstancedStaticMeshComponent;
+USTRUCT()
+struct FNativeStar
+{
+    GENERATED_BODY()
+    FVector Position = FVector::ZeroVector;
+    double Radius = 1;
+    FLinearColor Colour = FLinearColor::White;
+    float Nits = 12;
+};
 class UMaterialInstanceDynamic;
-class USkyAtmosphereComponent;
-UCLASS()
-class UNativeRenderer : public USceneComponent
+/** Simulation-driven geometry only. Authored levels never pass through this component. */
+UCLASS(ClassGroup = (Rendering), meta = (BlueprintSpawnableComponent))
+class DISTANTSTARS_API UNativeRenderer : public USceneComponent
 {
     GENERATED_BODY()
   public:
-    bool SetScene(const TSharedPtr<FJsonObject> &Data, FString &Error);
-    void UpdateObjects(const TSharedPtr<FJsonObject> &Data, bool Replace);
-    void UpdateResidence(double Seconds)
-    {
-        if (Mode == TEXT("residence"))
-            Traffic.Tick(Seconds);
-    }
-    void UpdateCat(const TSharedPtr<FJsonObject> &Data);
-    double Units = 100.0;
-    FString Mode;
+    bool UpdateObjects(const TSharedPtr<FJsonObject> &Data, TConstArrayView<uint8> Bytes, bool Replace,
+                       FString &Error);
+    void BuildBackground();
+    void UpdateView(const FVector &Position, const FVector &Forward, double VerticalFOV, double Height);
+    bool bStarfield = false;
+    FVector LightDirection = FVector(-.768, .358, .53);
+    UPROPERTY(EditAnywhere, Category = "Projection") double Units = 1000;
 
   private:
-    void BuildBackground();
-    UPROPERTY() TObjectPtr<UProceduralMeshComponent> Background;
-    void PutObject(const TSharedPtr<FJsonObject> &Data);
+    bool PutObject(const TSharedPtr<FJsonObject> &Data, TConstArrayView<uint8> Bytes, FString &Error);
     UMaterialInstanceDynamic *Material(const TSharedPtr<FJsonObject> &Data);
-    UPROPERTY() TObjectPtr<USceneComponent> Residence;
-    UPROPERTY() TObjectPtr<USkyAtmosphereComponent> Atmosphere;
-    UPROPERTY() TObjectPtr<USceneComponent> CatRoot;
-    UPROPERTY() TArray<TObjectPtr<USkeletalMeshComponent>> CatMeshes;
-    UPROPERTY() TObjectPtr<UAnimSequence> CatIdle;
-    UPROPERTY() TObjectPtr<UAnimSequence> CatWalk;
-    bool bCatMoving = false;
-    FResidenceTraffic Traffic;
+    UInstancedStaticMeshComponent *SpriteBatch(const TCHAR *MaterialPath);
+    void AddSprite(UInstancedStaticMeshComponent *Batch, const FNativeStar &Star);
+    void RefreshStars();
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Stars;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Background;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Nebula;
+    TMap<FString, FNativeStar> StarData;
+    bool bStarsDirty = false;
+    FVector ViewPosition = FVector::ZeroVector;
+    FVector ViewForward = FVector::ForwardVector;
+    float PixelScale = .001f;
+    UPROPERTY() TMap<FString, TObjectPtr<UMaterialInstanceDynamic>> LineMaterials;
     TMap<FString, uint32> ObjectSignatures;
     UPROPERTY() TMap<FString, TObjectPtr<UProceduralMeshComponent>> Objects;
     UPROPERTY() TMap<FString, TObjectPtr<UTexture2D>> Textures;

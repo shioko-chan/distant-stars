@@ -15,7 +15,9 @@ export function solarScene(seconds: number): NativeObject[] {
     const objects: NativeObject[] = SOLAR_BODIES.map(body => {
         const p = sub(body.heliocentricAU, EARTH_BODY.heliocentricAU);
         const position = add(earth, inertial(rotate(scale([p[0], p[2], -p[1]], ASTRONOMICAL_UNIT_KM), axis, angle), seconds));
-        return { id: 'sky:' + body.id, position, radius: body.radiusKm, color: '#ffffff', texture: `/textures/solar/${body.texture}.jpg`, unlit: body.id === 'sun' };
+        const sun = body.id === 'sun';
+        return { id: 'sky:' + body.id, position, radius: body.radiusKm, color: sun ? '#fffaf2' : '#ffffff',
+            texture: sun ? undefined : `/textures/solar/${body.texture}.jpg`, unlit: sun };
     });
     const phase = .46 + seconds / (27.321661 * 86400) * Math.PI * 2;
     objects.push({ id: 'sky:earth-clouds', position: earth, radius: EARTH_BODY.radiusKm + 12, color: '#ffffff' });

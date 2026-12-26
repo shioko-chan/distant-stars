@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "coordinateSystem": "right-handed-y-up-metres",
+  "width": 1920,
+  "height": 816,
+  "verticalFov": true,
+  "seconds": 0,
+  "screenPercentage": 100,
+  "warmupFrames": 300,
+  "captureFrames": 60,
+  "sampleStart": 0,
+  "sampleFrames": 60,
+  "cameras": [
+    {
+      "name": "Cinema_ParkNear",
+      "position": [
+        -420,
+        -105,
+        1600
+      ],
+      "target": [
+        180,
+        -218,
+        2600
+      ],
+      "fov": 55
+    },
+    {
+      "name": "Cinema_UrbanMid",
+      "position": [
+        -2000,
+        700,
+        1200
+      ],
+      "target": [
+        1700,
+        -50,
+        5800
+      ],
+      "fov": 52
+    },
+    {
+      "name": "Cinema_City",
+      "position": [
+        8.2,
+        4,
+        7.5
+      ],
+      "target": [
+        2300,
+        500,
+        6000
+      ],
+      "fov": 50
+    },
+    {
+      "name": "Cinema_Habitat",
+      "position": [
+        0,
+        1200,
+        2600
+      ],
+      "target": [
+        1000,
+        13000,
+        21000
+      ],
+      "fov": 58
+    }
+  ]
+}

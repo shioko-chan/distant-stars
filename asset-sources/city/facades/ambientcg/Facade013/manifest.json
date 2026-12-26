@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "provider": "ambientCG",
+  "license": "CC0-1.0",
+  "license_url": "https://docs.ambientcg.com/license/",
+  "assets": [
+    {
+      "id": "Facade013",
+      "source": "https://ambientcg.com/view?id=Facade013",
+      "resolution": "4K",
+      "format": "PNG",
+      "files": [
+        {
+          "path": "Facade013_4K-PNG.zip",
+          "url": "https://ambientcg.com/get?file=Facade013_4K-PNG.zip",
+          "bytes": 144007320,
+          "sha256": "417620e4e6e66c97700fef4b40ab17e907eb0966418648fb68ac961347e7489c"
+        },
+        {
+          "path": "Facade013/Facade013_4K-PNG.usdc",
+          "bytes": 3012,
+          "sha256": "df05446707974db27c64b00e13541e5806b3ca36c6b8c005b9dd498d9e6936c0"
+        },
+        {
+          "path": "Facade013/Facade013_4K-PNG_Color.png",
+          "bytes": 23610062,
+          "sha256": "56723b0a0fd759e45c3b29037b80fd8314d77cd207b634294ddba881def7cec1"
+        },
+        {
+          "path": "Facade013/Facade013_4K-PNG_Displacement.png",
+          "bytes": 12049089,
+          "sha256": "10889dd3d3de60d39dfdd740d9a200151de92de408c4f10d6a79395cc4346438"
+        },
+        {
+          "path": "Facade013/Facade013_4K-PNG_Emission.png",
+          "bytes": 8956651,
+          "sha256": "75441588951dc9645aabd4542eff6956f4872200d08ac17b9f96fd0cfb838252"
+        },
+        {
+          "path": "Facade013/Facade013_4K-PNG_NormalDX.png",
+          "bytes": 46083126,
+          "sha256": "9a6f796b7080f638832cfd3643dbd171a7413465fc66c69533c7db1acb4a0402"
+        },
+        {
+          "path": "Facade013/Facade013_4K-PNG_NormalGL.png",
+          "bytes": 46083940,
+          "sha256": "00b8b8be6585018eceef6d69a2594c774dc25db5da8319ccf27274dd26cba9d9"
+        },
+        {
+          "path": "Facade013/Facade013_4K-PNG_Roughness.png",
+          "bytes": 5714131,
+          "sha256": "8cf39f950df6effbd9ad301dd98c1957fd229bd07f87c122de98cfa0dd5fd841"
+        },
+        {
+          "path": "Facade013/Facade013_4K-PNG.blend",
+          "bytes": 1109796,
+          "sha256": "e727d96cb610e88421a8dabe754e3305691917a7dd6e31d0a3f0e7440a0d33cb"
+        },
+        {
+          "path": "Facade013/Facade013_4K-PNG.mtlx",
+          "bytes": 2674,
+          "sha256": "57f610fb5100291c517cc0a96f230d53615223eb80dea57403952415060ae2e0"
+        },
+        {
+          "path": "Facade013/Facade013_4K-PNG.tres",
+          "bytes": 985,
+          "sha256": "3242705d33460fa2fb47ae143d2efce9d4626d59b1ffeba429e02d60df7c9315"
+        },
+        {
+          "path": "Facade013/Facade013.png",
+          "bytes": 391788,
+          "sha256": "934fbb6a066f3039fa0e235928bf5440ff87db6e32471f632084e5eefc4070bd"
+        }
+      ]
+    }
+  ]
+}

@@ -11,12 +11,25 @@
     "music:render": "node scripts/music/render.mjs",
     "music:export": "node scripts/music/export-score.mjs",
     "unreal:build": "node scripts/unreal/tool.mjs build",
+    "unreal:import-residence": "node scripts/unreal/tool.mjs import-residence",
     "unreal:prepare": "node scripts/unreal/tool.mjs prepare",
     "unreal:run": "node scripts/unreal/tool.mjs run",
     "unreal:package": "npm run build && node scripts/unreal/tool.mjs package",
     "unreal:verify-assets": "python scripts/unreal/verify-assets.py",
     "unreal:test": "node scripts/unreal/tool.mjs test",
-    "unreal:play": "node scripts/unreal/tool.mjs play"
+    "unreal:review": "node scripts/unreal/tool.mjs review",
+    "unreal:lighting": "node scripts/unreal/tool.mjs lighting",
+    "unreal:cinematic": "node scripts/unreal/tool.mjs cinematic",
+    "unreal:architecture": "node scripts/unreal/tool.mjs architecture",
+    "unreal:surfaces": "node scripts/unreal/tool.mjs surfaces",
+    "unreal:facades": "node scripts/unreal/tool.mjs facades",
+    "unreal:strategic": "node scripts/unreal/tool.mjs strategic",
+    "unreal:sky": "node scripts/unreal/tool.mjs sky",
+    "unreal:materials": "node scripts/unreal/tool.mjs materials",
+    "unreal:review-web": "node scripts/unreal/review-web.mjs",
+    "unreal:review-cameras": "node scripts/unreal/tool.mjs review-cameras",
+    "unreal:play": "node scripts/unreal/tool.mjs play",
+    "unreal:urbanism": "node scripts/unreal/tool.mjs urbanism"
   },
   "dependencies": {
     "@vitejs/plugin-react": "4.3.4",
@@ -28,6 +41,7 @@
   "devDependencies": {
     "@types/react": "19.0.8",
     "@types/react-dom": "19.0.3",
+    "three": "0.173.0",
     "vitest": "2.1.9"
   }
 }
